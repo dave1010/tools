@@ -1,0 +1,29 @@
+---
+title: Mechanical Sandbox
+description: Build gear trains and simulate moving linkages
+category: Learning & Education
+---
+
+# Mechanical Sandbox
+
+Try the crank press, belt transmission, four-bar rocker, spring suspension or double pendulum. Choose **Blank workbench** to design a mechanism. Simulation runs locally.
+
+## Build a drive
+
+1. Add a motor. Place a gear near its edge until their pitch circles snap together. A 20-tooth driver turns a 40-tooth gear at half the speed, in the opposite direction.
+2. Select the gear and change its tooth count. To power a pulley, select **Motor drive**. Use a belt between two wheels for an open, non-slip transmission.
+3. Add a slider, select Rod, click off-centre on a wheel and click the slider. Choose Run to animate. The slider starts on a horizontal guide. Tick Vertical guide for vertical motion.
+4. Drag a part to change the design. A moved joint redefines the lengths of attached rods. A pin is fixed, a joint is free, and a slider moves along a straight guide. Rods and springs need a joint or slider at one end.
+5. Use the Ruler to measure between two points. Select parts to see live measurements. **Save CSV** exports up to 60 seconds of simulated readings at 30 Hz. Wheel coordinates track the rim marker, link coordinates track their second attachment, and other parts track their centre. The downward axis is positive.
+
+**Reset** returns to the most recent design pose. Editing takes the current pose as the new starting point and clears the measurement history. **Save** downloads this design as JSON for **Open**. **Export PNG** captures the visible workbench.
+
+## Keyboard
+
+Space toggles playback when the workbench is focused. Press period to step 1/30 second, R to reset, F to fit and Escape to cancel. V moves parts, G places gears, M motors, P pulleys, B belts, A pins, J joints, S sliders, L rods, T springs and K the ruler. Delete removes the selected part and its attachments. Ctrl or Cmd with Z undoes, Shift Z redoes and S saves.
+
+## Model and limits
+
+Fixed-axis gears have a 5 mm module and illustrative tooth profiles. The simulation propagates angular velocity through tangent pitch circles and ideal open belts. Each connected train accepts one motor. Ideal torque assumes a single output taking all motor power, without losses or load feedback. The wheel angles are prescribed, so external forces cannot stall the motor. Belt length adjusts to fit. The drawing is a layered schematic without collision detection.
+
+Joints are point masses in kilograms. Gravity, linear springs and damping act on them. The solver advances at 240 Hz with iterative rod constraints. Very stiff springs, incompatible dimensions or extreme mass ratios can cause errors. The warning shows when rods miss their lengths by more than 1 mm. This is an educational model for exploring geometry and motion.

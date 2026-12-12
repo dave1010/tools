@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitHub Repository City · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Explore public GitHub repositories as interactive 3D cities. Inspect code, imports and changes over time."
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/repo-city/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg viewBox="0 0 32 32" width="31" height="31" aria-hidden="true">
+          <path
+            fill="#54dbfc"
+            d="M1 11l8-4v22l-8-4zM11 4l9-4v25l-9 5zM22 13l9-5v16l-9 5z"
+          /></svg
+        >Repository City
+      </h1>
+      <form id="open">
+        <input
+          aria-label="Public GitHub repository"
+          placeholder="github.com/owner/repo"
+          id="repo"
+          required
+          spellcheck="false"
+        /><button class="primary">Explore</button>
+      </form>
+      <nav>
+        <button id="demo">Demo</button
+        ><button
+          id="save"
+          title="Save a portable city project without source text"
+        >
+          Save</button
+        ><button id="load">Open</button
+        ><button id="png" title="Export map image">PNG</button
+        ><button id="help" aria-label="Help">?</button>
+      </nav>
+      <input type="file" id="file" hidden accept="application/json,.json" />
+    </header>
+    <main>
+      <div id="view">
+        <div id="stage">
+          <canvas
+            tabindex="0"
+            id="city"
+            aria-label="3D file city. Drag to orbit, Shift and drag to pan. Select files by keyboard in the file list."
+          ></canvas>
+          <div class="hud">
+            <div class="row">
+              <strong id="project"></strong><span id="tag"></span>
+            </div>
+            <div id="stats"></div>
+          </div>
+          <div id="camera">
+            <button id="back" title="Undo view" aria-label="Undo view">↶</button
+            ><button id="forward" title="Redo view" aria-label="Redo view">
+              ↷</button
+            ><button id="zin" aria-label="Zoom in">+</button
+            ><button id="zout" aria-label="Zoom out">−</button
+            ><button id="reset" title="Reset camera (R)">Fit</button>
+          </div>
+          <div id="legend"></div>
+          <div id="tip" hidden></div>
+        </div>
+        <div id="timeline">
+          <div class="row">
+            <button id="play" title="Replay loaded history">▶ Play</button
+            ><input
+              aria-label="Commit"
+              id="time"
+              type="range"
+              min="0"
+              value="0"
+            /><button id="history">Load history</button>
+          </div>
+          <div id="commit"></div>
+          <div class="row" id="feedback">
+            <span id="status" role="status"></span
+            ><button id="cancel" hidden>Stop</button>
+          </div>
+        </div>
+      </div>
+      <aside>
+        <div class="section">
+          <div class="row">
+            <label
+              >Height<select id="height">
+                <option value="size">File size</option>
+                <option value="edits">Changes</option>
+                <option value="degree">Imports</option>
+                <option value="branch">Branches</option>
+              </select></label
+            ><label
+              >Colour<select id="color">
+                <option value="folder">Folder</option>
+                <option value="kind">File type</option>
+                <option value="edits">Changes</option>
+                <option value="cycle">Import cycles</option>
+              </select></label
+            >
+          </div>
+          <div class="row options">
+            <label><input type="checkbox" id="labels" checked /> Labels</label
+            ><label><input type="checkbox" id="links" checked /> Imports</label
+            ><button id="scan">Scan imports</button>
+          </div>
+          <div class="row options">
+            <button id="profile">Load CPU profile</button>
+            <input hidden type="file" id="trace" accept=".cpuprofile" />
+            <span id="traffic">.cpuprofile</span>
+            <button hidden id="unload">Clear</button>
+          </div>
+        </div>
+        <div class="section" id="details"></div>
+        <div class="section browser">
+          <div class="row">
+            <input
+              type="search"
+              id="search"
+              placeholder="Find file or folder…"
+              aria-label="Filter paths"
+              autocomplete="off"
+            /><select id="sort" aria-label="Order files">
+              <option value="size">Largest</option>
+              <option value="edits">Changes</option>
+              <option value="degree">Imports</option>
+              <option value="cycle">Cycles</option>
+              <option value="path">A–Z</option>
+            </select>
+          </div>
+          <div id="list"></div>
+        </div>
+        <footer>
+          <a href="/">← Back to tools.dave.engineer</a
+          ><a href="https://github.com/dave1010/tools/tree/main/tools/repo-city"
+            >About</a
+          >
+        </footer>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <form method="dialog" class="row">
+        <strong id="title"></strong><button>Close</button>
+      </form>
+      <div id="content"></div>
+    </dialog>
+    <template id="guide">
+      <p>
+        Open a public GitHub repository on its default branch, or explore the
+        built-in simulated app. Each tower represents a file. Directories form
+        districts. Height uses a square-root scale with a cap for outliers.
+      </p>
+      <p>
+        Drag to orbit, Shift-drag to pan, scroll or pinch to zoom. Double-click
+        a tower to centre it. On the focused map use arrow keys, +/− and R.
+        Press / to search. The curved arrows undo and redo camera moves and
+        selections.
+      </p>
+      <p>
+        Load history adds snapshots of the preceding commits in batches of up to
+        11. Each uses a GitHub API call. Changes count file additions and
+        modifications between adjacent loaded snapshots. Play runs oldest to
+        newest.
+      </p>
+      <p>
+        Open a file to inspect it. Scan imports fetches up to 100 more small
+        public source files at this commit from GitHub. Arcs show static local
+        imports, not runtime calls. Moving dots point toward the imported file.
+        Branches count control-flow keywords as a rough complexity measure. See
+        About for limits.
+      </p>
+      <p>
+        For runtime activity, import a Node or Chromium .cpuprofile from the
+        displayed revision. Pink arcs follow the busiest sampled caller → callee
+        paths (up to 60). Click a file to inspect the sample counts. The profile
+        stays local and is omitted from saved projects.
+      </p>
+      <p>
+        Save downloads a project containing public paths, history, view and scan
+        data. Open restores it. Source code is fetched again when needed.
+      </p>
+    </template>
+    <script type="module" src="/tools/repo-city/app.js"></script>
+  </body>
+</html>

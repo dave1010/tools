@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Track motion in local videos, calibrate distances, measure velocity, acceleration and rotation, and export annotated video or CSV."
+    />
+    <title>Video Motion Analysis Lab · tools.dave.engineer</title>
+    <link href="/assets/tw.css" rel="stylesheet" />
+    <link href="/tools/motion-lab/lab.css" rel="stylesheet" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>
+          <svg
+            width="37"
+            height="37"
+            viewBox="0 0 40 40"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect width="40" height="40" rx="11" fill="#2963ff" />
+            <path
+              d="M5 30 Q21 -11 35 30"
+              stroke="white"
+              stroke-dasharray="3 3"
+              stroke-width="2"
+            />
+            <circle cx="26" cy="14" r="5" fill="#9bffcf" />
+          </svg>
+          Motion Lab
+        </h1>
+        <div class="row" id="actions">
+          <button id="open" class="primary">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M12 16V3m-5 5 5-5 5 5M3 14v7h18v-7" />
+            </svg>
+            Open video
+          </button>
+          <button id="demo">Demo</button>
+          <details>
+            <summary>Project</summary>
+            <div class="menu">
+              <button id="save">Save project · JSON</button
+              ><button id="load">Load project</button>
+            </div>
+          </details>
+          <details>
+            <summary>Export</summary>
+            <div class="menu">
+              <button id="csv">Measurements · CSV</button
+              ><button id="record">Annotated video</button
+              ><button id="snapshot">Current frame · PNG</button>
+            </div>
+          </details>
+        </div>
+      </header>
+      <input id="file" hidden type="file" accept="video/*" />
+      <input id="project" hidden type="file" accept=".json" />
+      <div class="workspace">
+        <section class="player">
+          <div id="sourcebar" class="row">
+            <span id="tag">Demo</span><strong id="source"></strong
+            ><small id="resolution"></small>
+          </div>
+          <div id="stage">
+            <canvas
+              id="view"
+              width="1280"
+              height="720"
+              aria-label="Motion tracking view"
+            ></canvas>
+          </div>
+          <div class="transport">
+            <div id="rail">
+              <canvas id="ticks"></canvas
+              ><input
+                id="seek"
+                type="range"
+                aria-label="Playback position"
+                min="0"
+                max="120"
+                value="0"
+              />
+            </div>
+            <div class="row">
+              <button
+                id="back"
+                title="Previous sample (←)"
+                aria-label="Previous sample"
+              >
+                ❮
+              </button>
+              <button
+                id="play"
+                class="primary"
+                title="Play or pause (space)"
+                aria-label="Play"
+              >
+                ▶
+              </button>
+              <button
+                id="next"
+                title="Next sample (→)"
+                aria-label="Next sample"
+              >
+                ❯
+              </button>
+              <select id="speed" aria-label="Playback speed">
+                <option value="0.125">⅛×</option>
+                <option value="0.25">¼×</option>
+                <option value="0.5" selected>½×</option>
+                <option value="1">1×</option>
+                <option value="2">2×</option>
+              </select>
+              <span id="time"></span>
+              <label class="push"
+                ><input id="loop" type="checkbox" checked /> Loop</label
+              >
+            </div>
+          </div>
+        </section>
+        <aside>
+          <section id="toolbox">
+            <div class="row">
+              <h2>Tracking</h2>
+              <button
+                class="push"
+                id="undo"
+                title="Undo (Ctrl+Z)"
+                aria-label="Undo"
+              >
+                ↶</button
+              ><button id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+                ↷
+              </button>
+            </div>
+            <div class="row modes">
+              <button id="point" aria-pressed="true">Position</button
+              ><button id="angle" aria-pressed="false">Rotation</button
+              ><button id="scale" aria-pressed="false">Ruler</button>
+            </div>
+            <p id="help"></p>
+            <div class="row">
+              <label
+                >Distance
+                <span class="pair"
+                  ><input
+                    id="distance"
+                    aria-label="Reference distance in metres"
+                    type="number"
+                    min=".000001"
+                    max="100000"
+                    step="any"
+                    value="1"
+                  />
+                  m</span
+                ></label
+              >
+              <span class="push" id="ratio"></span>
+            </div>
+            <div class="row">
+              <label
+                ><input id="advance" type="checkbox" checked /> Step after
+                mark</label
+              ><label class="push"
+                ><input type="checkbox" id="trail" checked /> Trail</label
+              >
+            </div>
+            <div class="row">
+              <button id="auto" class="mint">Track forward</button
+              ><button id="remove" title="Remove the current sample (Delete)">
+                Erase</button
+              ><button id="clear">Reset</button>
+            </div>
+            <div class="row" id="statusrow">
+              <span role="status" id="status"></span
+              ><button class="push" id="stop" hidden>Stop</button>
+            </div>
+          </section>
+          <section id="range">
+            <h2>Analysis range</h2>
+            <div class="row">
+              <label
+                >Samples/s
+                <input
+                  id="fps"
+                  type="number"
+                  min="1"
+                  step="any"
+                  max="120"
+                  value="60" /></label
+              ><small id="count" class="push"></small>
+            </div>
+            <div class="row">
+              <button id="start" title="Use current sample as the start">
+                Set in</button
+              ><output id="bounds"></output
+              ><button id="end" title="Use current sample as the end">
+                Set out</button
+              ><button id="full">All</button>
+            </div>
+            <small>Range applies to plots, fits and exports.</small>
+          </section>
+        </aside>
+        <section class="trace">
+          <div class="row">
+            <h2>Motion plot</h2>
+            <select id="metric" class="push" aria-label="Measurement to plot">
+              <option value="y">Height</option>
+              <option value="x">Horizontal position</option>
+              <option value="vx">Horizontal velocity</option>
+              <option value="vy">Vertical velocity</option>
+              <option value="speed">Speed</option>
+              <option value="ax">Horizontal acceleration</option>
+              <option value="ay">Vertical acceleration</option>
+              <option value="theta">Orientation</option>
+              <option value="omega">Angular velocity</option>
+            </select>
+          </div>
+          <canvas
+            id="graph"
+            aria-label="Time series plot. Click to seek."
+          ></canvas>
+        </section>
+        <section id="values">
+          <h2>Measurements</h2>
+          <dl id="readings"></dl>
+          <div id="gravity"></div>
+        </section>
+      </div>
+      <footer>
+        <a href="/">← Back to tools.dave.engineer</a
+        ><span>Local processing · No uploads</span
+        ><a href="https://github.com/dave1010/tools/tree/main/tools/motion-lab"
+          >About</a
+        >
+      </footer>
+      <video id="clip" muted playsinline preload="auto" hidden></video>
+    </main>
+    <script type="module" src="/tools/motion-lab/app.js"></script>
+  </body>
+</html>

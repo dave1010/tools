@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Photo to CAD · Reverse Engineering Workbench</title>
+    <meta
+      name="description"
+      content="Calibrate, trace, measure and export flat parts from a photograph, locally in the browser."
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/photo-to-cad/bench.css" />
+  </head>
+  <body>
+    <header>
+      <a href="/" title="All tools" aria-label="Back to tools.dave.engineer"
+        ><svg
+          width="35"
+          height="35"
+          viewBox="0 0 36 36"
+          fill="none"
+          stroke="white"
+          stroke-width="2"
+        >
+          <rect width="36" height="36" rx="9" fill="#2563eb" stroke="none" />
+          <path d="M9 9h14l5 5v13H9z M6 6v6 M6 6h6 M30 24v6h-6" />
+          <circle cx="18" cy="18" r="4" /></svg
+      ></a>
+      <h1>Photo to CAD</h1>
+      <button id="demo">Load example</button>
+      <div class="actions">
+        <input id="open" type="file" accept="image/*,.json" hidden />
+        <button id="load">Open<span> photo or project</span></button>
+        <button id="save">Save<span> project</span></button>
+        <button class="primary" id="export">Export</button>
+      </div>
+    </header>
+    <main>
+      <section id="bench">
+        <nav aria-label="Drawing tools">
+          <button data-tool="edit" title="Edit (E)">Edit</button>
+          <button data-tool="pan" title="Pan (H)">Pan</button>
+          <button data-tool="measure" title="Measure (M)">Measure</button>
+          <button data-tool="circle" title="Circle (C)">Circle</button>
+          <button data-tool="polygon" title="Polygon (P)">Polygon</button>
+          <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo">↶</button
+          ><button id="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo">
+            ↷
+          </button>
+        </nav>
+        <div id="surface">
+          <canvas
+            id="view"
+            aria-label="Interactive photo and vector drawing"
+          ></canvas>
+          <div id="label"></div>
+          <div id="zoom">
+            <button id="out" aria-label="Zoom out">−</button
+            ><button id="fit" title="Fit image (F)">Fit</button
+            ><button id="in" aria-label="Zoom in">+</button>
+          </div>
+          <div id="position"></div>
+        </div>
+        <div id="hint" role="status"></div>
+      </section>
+      <aside>
+        <section>
+          <h2>01 <b>Set scale</b><span id="ratio"></span></h2>
+          <div class="pair">
+            <button data-tool="scale" title="Mark a known distance (S)">
+              Two points</button
+            ><button data-tool="warp">Perspective</button>
+          </div>
+          <div id="calibrate" hidden>
+            <label
+              ><span id="scaleLabel">Width</span> (mm)<input
+                type="number"
+                id="known"
+                min="0.01"
+                step="any"
+                value="100"
+            /></label>
+            <label id="height"
+              >Height (mm)<input
+                type="number"
+                id="knownH"
+                min="0.01"
+                step="any"
+                value="60"
+            /></label>
+            <button id="apply" class="primary">Apply scale</button>
+          </div>
+        </section>
+        <section>
+          <h2>02 <b>Trace outline</b></h2>
+          <label
+            >Threshold <output id="level"></output
+            ><input id="threshold" type="range" min="1" max="254" value="145"
+          /></label>
+          <label
+            >Detail<select id="detail">
+              <option value="0.85">Fine</option>
+              <option value="2" selected>Standard</option>
+              <option value="5">Coarse</option>
+            </select></label
+          >
+          <label
+            ><input type="checkbox" id="invert" /> Light part on dark
+            background</label
+          >
+          <button id="trace" class="primary">Trace edges</button>
+        </section>
+        <section>
+          <h2>03 <b>Drawing</b><span id="units"></span></h2>
+          <label
+            >Photo opacity<input type="range" id="opacity" value="85"
+          /></label>
+          <label
+            ><input type="checkbox" id="dimensions" checked /> Show
+            dimensions</label
+          >
+          <div id="objects"></div>
+          <div id="inspector" hidden>
+            <button id="round">Replace with fitted circle</button>
+            <div class="pair">
+              <label id="axis1">Width</label><label id="axis2">Height</label>
+            </div>
+            <div class="pair">
+              <input
+                id="x"
+                type="number"
+                min="0"
+                step="any"
+                aria-labelledby="axis1"
+              /><input
+                id="y"
+                type="number"
+                min="0"
+                step="any"
+                aria-labelledby="axis2"
+              />
+            </div>
+            <div class="pair">
+              <button id="resize">Resize</button
+              ><button id="remove">Delete</button>
+            </div>
+          </div>
+        </section>
+        <footer>
+          <a href="/">← All tools</a
+          ><a
+            href="https://github.com/dave1010/tools/tree/main/tools/photo-to-cad"
+            >About &amp; shortcuts</a
+          >
+        </footer>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <form method="dialog"><button aria-label="Close">✕</button></form>
+      <h1>Export drawing</h1>
+      <p id="summary"></p>
+      <canvas
+        id="model"
+        width="640"
+        height="320"
+        aria-label="Extrusion preview"
+      ></canvas
+      ><label
+        >Preview angle<input
+          type="range"
+          min="-180"
+          max="180"
+          value="-25"
+          id="turn"
+      /></label>
+      <label
+        >Extrusion (mm)<input
+          id="thickness"
+          type="number"
+          min="0.01"
+          value="3"
+          step="any"
+      /></label>
+      <label
+        ><input type="checkbox" id="annotate" /> Include dimensions in
+        SVG</label
+      >
+      <div class="actions">
+        <button data-format="svg">SVG</button
+        ><button data-format="dxf">DXF</button
+        ><button data-format="scad" class="primary">OpenSCAD</button>
+      </div>
+    </dialog>
+    <script type="module" src="/tools/photo-to-cad/bench.js"></script>
+  </body>
+</html>
