@@ -336,3 +336,30 @@ strong {
     padding: 7px;
   }
 }
+#layers button {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+#layers button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+#layers label {
+  font-size: 13px;
+  margin-top: 8px;
+}
+#layers label input {
+  flex: 1;
+  width: 85px;
+}
+#layers output {
+  font-variant-numeric: tabular-nums;
+  width: 49px;
+  text-align: right;
+}
+#offset {
+  margin-top: 6px;
+}
+#layers [hidden] {
+  display: none;
+}

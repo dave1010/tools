@@ -101,6 +101,49 @@
           <p id="metadata"></p>
           <p role="status" id="status"></p>
         </div>
+        <div id="layers">
+          <div class="row">
+            <h2>Map layers</h2>
+            <button id="roads" aria-pressed="true">Roads</button
+            ><button id="north">North up</button>
+          </div>
+          <div class="row">
+            <button id="chooseImage">Add image</button
+            ><button hidden id="usgs">US aerial</button>
+            <input
+              hidden
+              type="file"
+              id="picture"
+              accept="image/png,image/jpeg,image/webp"
+            />
+          </div>
+          <p id="mapNote">
+            Align a satellite image or site plan from your device.
+          </p>
+          <div id="adjust" hidden>
+            <div class="row">
+              <button id="align" aria-pressed="false">Move image</button
+              ><button id="discard">Remove image</button>
+            </div>
+            <label
+              >Width (m)
+              <input type="number" id="span" min="1" max="10000" step="any"
+            /></label>
+            <label
+              >Rotation
+              <input
+                type="range"
+                id="rotation"
+                min="-180"
+                max="180"
+                step=".1" /><output id="degrees"></output
+            ></label>
+            <label
+              >Opacity <input type="range" id="opacity" min="0" max="100"
+            /></label>
+            <p id="offset"></p>
+          </div>
+        </div>
         <div>
           <h2>Build &amp; edit</h2>
           <div class="row" id="tools">

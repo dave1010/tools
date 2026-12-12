@@ -14,14 +14,10 @@
   <body>
     <header>
       <h1><span id="mark"></span> Mechanical Sandbox</h1>
-      <select aria-label="Load an example" id="example">
-        <option value="press">Crank press</option>
-        <option value="belt">Belt transmission</option>
-        <option value="rocker">Four-bar rocker</option>
-        <option value="spring">Spring suspension</option>
-        <option value="pendulum">Double pendulum</option>
-        <option value="empty">Blank workbench</option>
-      </select>
+      <div class="examples">
+        <select aria-label="Load an example" id="example"></select>
+        <button id="next" title="Load the next example">Next →</button>
+      </div>
       <nav>
         <button id="undo" title="Undo (Ctrl Z)">Undo</button
         ><button id="redo" title="Redo (Ctrl Shift Z)">Redo</button>
@@ -71,6 +67,10 @@
         </div>
       </div>
       <aside>
+        <section id="story">
+          <h2 id="position"></h2>
+          <p id="tip"></p>
+        </section>
         <section>
           <div class="heading">
             <h2 id="title">Inspector</h2>

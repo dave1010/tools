@@ -1,3 +1,4 @@
+import { gallery } from "./gallery.js";
 import {
   assemble,
   example,
@@ -132,6 +133,19 @@ function resize() {
   board.height = Math.round(view.h * view.dpr);
   fit();
 }
+// Include the sweep of long arms and the sag of the loaded span.
+const motionBounds = {
+  pendulum: [-270, -155, 270, 180],
+  triple: [-410, -175, 410, 410],
+  circus: [-320, -320, 320, 320],
+  coupled: [-200, -20, 540, 320],
+  choir: [-125, -20, 955, 450],
+  bridge: [0, 0, 1000, 665],
+  butterfly: [0, 0, 0, 325],
+  knot: [0, 0, 0, 340],
+  beat: [0, 0, 0, 340],
+  trammel: [-260, -260, 260, 260],
+};
 function fit() {
   const bodies = model.parts.filter((p) => !p.a);
   if (!bodies.length) {
@@ -139,10 +153,12 @@ function fit() {
     view.z = 1;
     return;
   }
-  let left = Infinity,
-    right = -Infinity,
-    top = Infinity,
-    bottom = -Infinity;
+  let [left, top, right, bottom] = motionBounds[currentExample] || [
+    Infinity,
+    Infinity,
+    -Infinity,
+    -Infinity,
+  ];
   for (const p of bodies) {
     const r = wheel(p) ? radius(p) + 16 : 26;
     const w = p.kind === "slider" && !p.vertical ? 155 : r;
@@ -163,7 +179,7 @@ function fit() {
   );
 }
 function snapshot() {
-  return { model: clone(design), selected, example: $("example").value };
+  return { model: clone(design), selected, example: currentExample };
 }
 function remember() {
   undo.push(snapshot());
@@ -174,7 +190,6 @@ function historyStep(from, to) {
   if (!from.length || drag) return;
   to.push(snapshot());
   const state = from.pop();
-  $("example").value = state.example;
   load(state);
 }
 function rebuild() {
@@ -197,7 +212,29 @@ function commit() {
   rebuild();
   design = clone(model);
 }
+let currentExample = "";
+const choices = Object.values(gallery).flat();
+for (const [label, rows] of Object.entries(gallery)) {
+  const group = document.createElement("optgroup");
+  group.label = label;
+  for (const [id, title] of rows) group.append(new Option(title, id));
+  $("example").append(group);
+}
+$("example").append(new Option("Blank workbench", "empty"));
+const custom = new Option("Saved project", "");
+custom.hidden = true;
+$("example").append(custom);
 function load(state) {
+  currentExample = state.example || "";
+  $("example").value = currentExample;
+  const index = choices.findIndex(([key]) => key === currentExample);
+  $("story").hidden = index < 0;
+  if (index >= 0) {
+    const [, title, tip] = choices[index];
+    $("position").textContent =
+      title + " · " + (index + 1) + " / " + choices.length;
+    $("tip").textContent = tip;
+  }
   play(false);
   setTool("select");
   model = state.model;
@@ -857,7 +894,6 @@ $("input").onchange = async (e) => {
     if (file.size > 1e6) throw Error("Project too large");
     const data = validate(JSON.parse(await file.text()));
     remember();
-    $("example").value = "";
     load({ model: data, selected: data.parts[0]?.id });
     notify("Project loaded.");
   } catch {
@@ -878,10 +914,15 @@ $("minus").onclick = () => (view.z = zoom(view.z / 1.3));
 $("plus").onclick = () => (view.z = zoom(view.z * 1.3));
 for (const k of ["gravity", "drag"])
   $(k).onchange = () => change(model, k, $(k).valueAsNumber);
-$("example").onchange = (e) => {
+function chooseExample(name) {
   remember();
-  load(example(e.target.value));
-  play(e.target.value !== "empty");
+  load(example(name));
+  play(name !== "empty");
+}
+$("example").onchange = (e) => chooseExample(e.target.value);
+$("next").onclick = () => {
+  const index = choices.findIndex(([key]) => key === currentExample);
+  chooseExample(choices[(index + 1) % choices.length][0]);
 };
 document.addEventListener("keydown", (e) => {
   if (e.target.matches("input,select,textarea") || drag || e.altKey) return;

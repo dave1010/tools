@@ -390,3 +390,31 @@ footer {
     margin-left: 0;
   }
 }
+.examples {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#story {
+  background: #f0f6ff;
+}
+#story h2 {
+  color: #1448a0;
+  font-size: 13px;
+}
+#story p {
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 6px;
+}
+@media (max-width: 800px) {
+  .examples {
+    flex: 1;
+  }
+  #example {
+    flex: 1;
+    max-width: 220px;
+    min-width: 110px;
+    width: 110px;
+  }
+}

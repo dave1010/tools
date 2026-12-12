@@ -1,8 +1,9 @@
+import { aerial, usCoverage, savedSite, readLayers } from "./layers.js";
 import { buildings, demo, json, make, shape } from "./site.js";
 import { roofPoint } from "./sun.js";
 import { terrain } from "./terrain.js";
 import { render, timeline, paintMap } from "./render.js";
-import { download } from "/tools/workbench.js";
+import { photo, download } from "/tools/workbench.js";
 
 const $ = (id) => document.getElementById(id);
 const on = (id, fn) => ($(id).onclick = fn);
@@ -90,14 +91,17 @@ function calculate() {
       $("csv").disabled = false;
     }
   };
-  worker.postMessage(site);
+  const { roads, overlay, ...simulation } = site;
+  worker.postMessage(simulation);
 }
 function changeMode(key) {
   mode = key;
   if (mode !== "sun") {
+    moving = false;
     pause();
     camera.pitch = 90;
   }
+  syncLayers();
   document
     .querySelectorAll("[data-mode]")
     .forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
@@ -116,7 +120,133 @@ function inspect() {
   $("height").value = item.h;
   $("turn").value = item.turn;
 }
+let moving = false,
+  imageRequest = 0;
+function syncLayers() {
+  const o = site.overlay;
+  $("roads").setAttribute("aria-pressed", site.streets !== false);
+  $("usgs").hidden = !usCoverage(site);
+  $("adjust").hidden = !o;
+  $("chooseImage").textContent = o ? "Replace image" : "Add image";
+  $("align").textContent = moving ? "Lock image" : "Move image";
+  $("align").setAttribute("aria-pressed", moving);
+  $("mapNote").textContent = o
+    ? (o.usgs ? "USDA, USGS The National Map · " : "Local image · ") +
+      (mode !== "sun"
+        ? "Image hidden in heatmaps. Select Shadows to see it."
+        : moving
+          ? "Drag the image on the map. Adjust width and rotation, then lock."
+          : "Image locked to ground. Included in saved projects.")
+    : "Align a satellite image or site plan from your device. US aerial imagery is available for sites in the contiguous US.";
+  if (o) {
+    $("span").value = o.width;
+    $("opacity").value = o.opacity;
+    $("rotation").value = o.angle;
+    $("degrees").textContent = fmt(o.angle) + "°";
+    $("offset").textContent =
+      "Centre: " + fmt(o.x) + " m east · " + fmt(o.y) + " m north";
+  }
+}
+function northUp() {
+  pause();
+  camera = { ...defaults(), pitch: 90, yaw: 0 };
+  changeMode("sun");
+}
+on("north", northUp);
+on("roads", () => {
+  checkpoint();
+  site.streets = site.streets === false;
+  syncLayers();
+  redraw();
+});
+on("align", () => {
+  moving = !moving;
+  if (moving) northUp();
+  syncLayers();
+});
+on("discard", () => {
+  imageRequest++;
+  checkpoint();
+  delete site.overlay;
+  moving = false;
+  syncLayers();
+  redraw();
+});
+async function addPicture(file) {
+  const ticket = ++imageRequest;
+  const target = site;
+  say(file ? "Reading image…" : "Loading USGS aerial imagery…");
+  try {
+    const image = file ? await photo(file, 2048) : await aerial(site);
+    if (ticket !== imageRequest || site !== target) return;
+    checkpoint();
+    site.overlay = {
+      canvas: image,
+      x: 0,
+      y: 0,
+      angle: 0,
+      width: site.radius * 2,
+      opacity: file ? 70 : 100,
+      usgs: !file,
+    };
+    moving = !!file;
+    syncLayers();
+    northUp();
+    say("");
+  } catch {
+    if (ticket === imageRequest && site === target)
+      say(
+        file
+          ? "Could not read that image. Try PNG or JPEG."
+          : "USGS imagery unavailable here. Try uploading an image.",
+      );
+  }
+}
+on("usgs", () => addPicture(null));
+on("chooseImage", () => $("picture").click());
+$("picture").onchange = () => {
+  const file = $("picture").files[0];
+  $("picture").value = "";
+  if (file) addPicture(file);
+};
+for (const [id, key] of [
+  ["span", "width"],
+  ["rotation", "angle"],
+  ["opacity", "opacity"],
+]) {
+  const input = $(id);
+  let previous;
+  input.oninput = () => {
+    if (!site.overlay || !input.value || !input.checkValidity()) return;
+    if (!previous || previous.o !== site.overlay)
+      previous = { o: site.overlay, value: site.overlay[key] };
+    site.overlay[key] = input.valueAsNumber;
+    $("degrees").textContent = fmt(site.overlay.angle) + "°";
+    redraw();
+  };
+  input.onchange = () => {
+    if (previous && previous.o === site.overlay) {
+      const current = site.overlay[key];
+      site.overlay[key] = previous.value;
+      checkpoint();
+      site.overlay[key] = current;
+    }
+    previous = null;
+    syncLayers();
+  };
+}
+// Keep immutable map geometry and image pixels shared between undo steps.
+function snapshot() {
+  const { overlay, roads, ...rest } = site;
+  return {
+    ...structuredClone(rest),
+    roads,
+    overlay: overlay && { ...overlay },
+  };
+}
+
 function sync() {
+  syncLayers();
   $("location").textContent = site.name;
   $("metadata").textContent = [
     site.lat.toFixed(5) + ", " + site.lon.toFixed(5),
@@ -137,7 +267,7 @@ function sync() {
   calculate();
 }
 function checkpoint() {
-  history.push(JSON.stringify(site));
+  history.push(snapshot());
   if (history.length > 25) history.shift();
   future = [];
   $("undo").disabled = false;
@@ -147,8 +277,10 @@ function restore(stack, other) {
   if (!stack.length) return;
   pause();
   request++;
-  other.push(JSON.stringify(site));
-  site = JSON.parse(stack.pop());
+  other.push(snapshot());
+  site = stack.pop();
+  moving = false;
+  drag = null;
   selected = -1;
   $("undo").disabled = !history.length;
   $("redo").disabled = !future.length;
@@ -161,6 +293,8 @@ function replace(next) {
   request++;
   checkpoint();
   site = next;
+  moving = false;
+  drag = null;
   selected = -1;
   camera = defaults();
   $("matches").replaceChildren();
@@ -283,9 +417,9 @@ const mouse = (e) => {
 canvas.onpointerdown = (e) => {
   if (drag) return;
   const [x, y] = mouse(e);
-  const hit = e.shiftKey ? -1 : frame.hit(x, y);
-  selected = hit;
-  const anchor = selectedItem() || camera;
+  const hit = moving ? -2 : e.shiftKey ? -1 : frame.hit(x, y);
+  selected = hit === -2 ? -1 : hit;
+  const anchor = moving ? site.overlay : selectedItem() || camera;
   drag = {
     x,
     y,
@@ -308,6 +442,13 @@ canvas.onpointermove = (e) => {
   if (!drag.moved && drag.hit !== -1) checkpoint();
   drag.moved = true;
   const [a, b] = drag.unproject(x, y);
+  if (drag.hit === -2) {
+    drag.anchor.x = drag.u + a - drag.start[0];
+    drag.anchor.y = drag.v + b - drag.start[1];
+    syncLayers();
+    redraw();
+    return;
+  }
   const sign = drag.hit < 0 ? -1 : 1;
   drag.anchor.x = inBounds(drag.u + sign * (a - drag.start[0]));
   drag.anchor.y = inBounds(drag.v + sign * (b - drag.start[1]));
@@ -315,7 +456,7 @@ canvas.onpointermove = (e) => {
 };
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   if (drag?.id !== e.pointerId) return;
-  if (!drag.moved && drag.hit < 0 && e.type === "pointerup") {
+  if (!drag.moved && drag.hit === -1 && e.type === "pointerup") {
     checkpoint();
     delete site.roof;
     site.probe = drag.start.map(inBounds);
@@ -344,7 +485,8 @@ async function locate(name, lat, lon) {
     name,
     lat,
     lon,
-    items: geometry.value || [],
+    items: geometry.value?.items || [],
+    roads: geometry.value?.roads || [],
     radius: 90,
     probe: [0, 0],
     area: site.area,
@@ -411,9 +553,12 @@ $("search").onsubmit = async (e) => {
 };
 on("save", () =>
   download(
-    new Blob([JSON.stringify({ version: 1, site, camera, mode })], {
-      type: "application/json",
-    }),
+    new Blob(
+      [JSON.stringify({ version: 1, site: savedSite(site), camera, mode })],
+      {
+        type: "application/json",
+      },
+    ),
     "solar-study.json",
   ),
 );
@@ -470,7 +615,7 @@ $("file").onchange = async () => {
   const file = $("file").files[0];
   if (!file) return;
   try {
-    if (file.size > 3000000) throw Error();
+    if (file.size > 16000000) throw Error();
     const data = JSON.parse(await file.text());
     if (
       data.version !== 1 ||
@@ -478,6 +623,7 @@ $("file").onchange = async () => {
       !["sun", "day", "year"].includes(data.mode)
     )
       throw Error();
+    await readLayers(data.site);
     replace(data.site);
     changeMode(data.mode);
     camera = data.camera;
@@ -542,7 +688,8 @@ on("png", () => {
   );
   ctx.font = "14px system-ui";
   ctx.fillText(
-    "OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors · Elevation © Mapzen via AWS Open Data",
+    (site.overlay?.usgs ? "USDA, USGS The National Map · " : "") +
+      "OpenFreeMap · OpenMapTiles · © OpenStreetMap contributors · Elevation © Mapzen via AWS Open Data",
     22,
     image.height - 20,
     image.width - 40,
