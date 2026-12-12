@@ -70,8 +70,11 @@ Tools live in the [`./tools`](./tools) directory.
 ### Learning & Education
 
 - [Decay Lab](https://tools.dave.engineer/tools/decay-lab) — Visualize exponential decay and half-life
+- [Design Your Own Ecosystem](https://tools.dave.engineer/tools/ecosystem) — Evolve species in a living habitat
+- [Electronics Workbench](https://tools.dave.engineer/tools/electronics-workbench) — Build circuits and probe simulated signals
 - [Mechanical Sandbox](https://tools.dave.engineer/tools/mechanical-sandbox) — Build gear trains and simulate moving linkages
 - [Rhythm Wheel](https://tools.dave.engineer/tools/rhythm-wheel) — Build and export interlocking Euclidean rhythms
+- [The Physics of Everything](https://tools.dave.engineer/tools/physics-of-everything) — Paint living worlds and trigger chain reactions
 - [Times Tables Trainer](https://tools.dave.engineer/tools/times-tables-trainer) — Practice multiplication with spaced repetition
 
 ### Mapping & Visualization
@@ -90,11 +93,13 @@ Tools live in the [`./tools`](./tools) directory.
 - [Perspective Grid Designer](https://tools.dave.engineer/tools/perspective-grid-designer) — Interactive vanishing-point grid generator
 - [Pixel Compare](https://tools.dave.engineer/tools/pixel-compare) — Reveal visual changes between two images
 - [Solar Shadow Simulator](https://tools.dave.engineer/tools/solar-shadow) — Model sunlight, shadows and solar potential
+- [Town Lab](https://tools.dave.engineer/tools/town-lab) — Simulate traffic and growth in your town
 - [Venn Diagram Creator](https://tools.dave.engineer/tools/venn-diagram-creator) — Build customizable Venn diagrams with adjustable overlaps and styling.
 
 ### Measurement & Sensors
 
 - [Ambient Noise Profiler](https://tools.dave.engineer/tools/ambient-noise-profiler) — Real-time ambient frequency visualizer
+- [Audio Forensics Studio](https://tools.dave.engineer/tools/audio-forensics) — Inspect recordings and isolate hidden sounds
 - [Bubble Level](https://tools.dave.engineer/tools/bubble-level) — Simple digital bubble level
 - [Compass](https://tools.dave.engineer/tools/compass) — Heading indicator with magnetometer data
 - [Counter](https://tools.dave.engineer/tools/counter) — Shared counter with a Cloudflare KV-backed increment button.
