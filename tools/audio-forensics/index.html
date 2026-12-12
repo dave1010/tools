@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audio Forensics Studio · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Examine local recordings with a spectrogram, isolate frequency bands, measure peaks, and export audio clips."
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/audio-forensics/studio.css" />
+  </head>
+  <body>
+    <main>
+      <header class="row">
+        <h1>
+          <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40">
+            <rect width="40" height="40" rx="12" fill="#72efd8" />
+            <path
+              d="M6 17v6m5-11v16m5-22v28m5-21v14m5-18v22m5-16v10m4-7v4"
+              stroke="#102332"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            /></svg
+          >Audio Forensics Studio
+        </h1>
+        <div class="row push">
+          <button id="demo">Demo</button>
+          <button id="compare">Add B</button>
+          <button class="primary" id="open">Open audio</button>
+        </div>
+      </header>
+      <input type="file" id="file" accept="audio/*,video/*" hidden />
+      <div id="layout">
+        <section class="analyzer">
+          <div class="row source">
+            <div class="row">
+              <button id="a" aria-pressed="true">A</button
+              ><button id="b" disabled>B</button>
+            </div>
+            <strong id="name"></strong>
+            <small id="details"></small>
+            <select id="channel" class="push" aria-label="Channel">
+              <option value="mid">Mono mix</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+              <option value="side">Side (L − R)</option>
+            </select>
+          </div>
+          <div class="row toolbar">
+            <button id="play" class="primary">Play region</button
+            ><button id="dry">Play original</button>
+            <label><input id="loop" type="checkbox" checked /> Loop</label>
+            <output id="timer">0.000 s</output>
+            <div class="row push">
+              <button id="undo" disabled title="Undo selection or filter">
+                Undo
+              </button>
+              <button id="redo" disabled title="Redo selection or filter">
+                Redo
+              </button>
+              <button id="zoom">Zoom in</button><button id="fit">Fit</button>
+            </div>
+          </div>
+          <div id="scope">
+            <canvas
+              id="wave"
+              aria-label="Drag on waveform to select time"
+            ></canvas>
+            <canvas
+              id="spec"
+              aria-label="Drag on spectrogram to select time and frequency"
+            ></canvas>
+            <div id="mark"></div>
+            <div id="band"></div>
+            <div id="cursor"></div>
+          </div>
+          <div class="row info">
+            <span id="probe"
+              >Drag on the waveform for time, or box a frequency band below
+              it.</span
+            >
+            <div class="row push"><span>−90</span><i></i><span>0 dB</span></div>
+          </div>
+          <div class="row controls">
+            <label
+              >FFT<select id="fft">
+                <option>512</option>
+                <option>1024</option>
+                <option selected>2048</option>
+                <option>4096</option>
+                <option>8192</option>
+              </select></label
+            >
+            <label
+              >Scale<select id="axis">
+                <option value="log">Log Hz</option>
+                <option value="linear">Linear Hz</option>
+              </select></label
+            >
+            <label
+              >Ceiling<select id="ceiling">
+                <option value="0">Full</option>
+                <option value="8000" selected>8 kHz</option>
+                <option value="4000">4 kHz</option>
+                <option value="1000">1 kHz</option>
+              </select></label
+            >
+            <button class="push" id="png">Save plot</button>
+          </div>
+        </section>
+        <aside>
+          <section>
+            <div class="row">
+              <h2>Inspector</h2>
+              <button class="push" id="all">Select all</button>
+            </div>
+            <div class="grid2">
+              <label
+                >Start · s<input type="number" id="start" min="0" step=".01"
+              /></label>
+              <label
+                >End · s<input type="number" id="end" min="0" step=".01"
+              /></label>
+              <label>Low · Hz<input type="number" id="low" min="0" /></label>
+              <label>High · Hz<input type="number" id="high" min="0" /></label>
+            </div>
+            <p id="length"></p>
+            <div class="row modes">
+              <button id="raw" aria-pressed="true">Full band</button
+              ><button id="pass">Isolate</button
+              ><button id="reject">Remove</button>
+            </div>
+            <label
+              >Gain
+              <input
+                type="range"
+                id="gain"
+                min="-18"
+                max="18"
+                value="0" /><output id="gainlabel"></output
+            ></label>
+            <div class="row">
+              <button id="learn">Learn noise</button
+              ><label
+                ><input id="denoise" type="checkbox" disabled /> Reduce</label
+              >
+            </div>
+          </section>
+          <section>
+            <h2>Region measurements</h2>
+            <div id="metrics" class="grid2"></div>
+            <div class="row">
+              <h3>Loudest frequencies</h3>
+              <small class="push">Click to isolate</small>
+            </div>
+            <div id="peaks"></div>
+          </section>
+        </aside>
+        <section class="row exports">
+          <h2>Export region</h2>
+          <button id="wav" class="primary">WAV</button>
+          <button id="midi">Melody MIDI</button>
+          <button id="csv">Spectrum CSV</button>
+          <span role="status" class="push" id="status"
+            >Demo · Try Side to uncover a hidden sweep.</span
+          >
+        </section>
+      </div>
+      <footer class="row">
+        <a href="/">← Back to tools.dave.engineer</a
+        ><span class="push">Processed locally · No uploads</span
+        ><a
+          href="https://github.com/dave1010/tools/tree/main/tools/audio-forensics"
+          class="push"
+          >About</a
+        >
+      </footer>
+    </main>
+    <script type="module" src="/tools/audio-forensics/studio.js"></script>
+  </body>
+</html>
