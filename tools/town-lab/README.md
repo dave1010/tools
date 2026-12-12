@@ -25,7 +25,7 @@ The study area is a 3.2 km square. Street geometry and some land use come from O
 
 ## Data
 
-[Photon](https://photon.komoot.io/) receives place searches. [OpenFreeMap](https://openfreemap.org/) serves [OpenMapTiles](https://openmaptiles.org/) using [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Tile requests reveal the selected area. Coverage varies.
+[Photon](https://photon.komoot.io/) receives place searches. If the request fails, the same query goes to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) using [GeoNames](https://www.geonames.org/) data. Coordinates bypass both services. [OpenFreeMap](https://openfreemap.org/) serves [OpenMapTiles](https://openmaptiles.org/) using [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Tile requests reveal the selected area. Coverage varies.
 
 [Morebus](https://morebus.arcticapi.com/network) supplies line choices, route variants, named stops and vehicle snapshots in its service area. Get lines, choose one and Apply. Blue lines and circles mark the route and stops. Gold dots show vehicle positions when available. Refresh requests another snapshot. The time shown is retrieval time. The planning clock and frequency slider affect simulated commuters only. Outside the network, place your own stops.
 
