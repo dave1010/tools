@@ -1,6 +1,6 @@
 ---
 title: FFmpeg Transcoder
-description: Convert local media into common formats with FFmpeg WASM.
+description: Transcode local videos and extract audio
 category: Data & File Conversion
 ---
 
@@ -17,6 +17,6 @@ Quickly convert videos or audio files directly in your browser without uploading
 
 ## Notes
 
-- The first run needs to download the FFmpeg core (~25&nbsp;MB), so loading may take a little time.
+- The first run needs to download the FFmpeg core (~32&nbsp;MB), so loading may take a little time.
 - MP3 exports are audio-only and will hide the preview player after conversion.
 - Browser tabs can use substantial memory while transcoding large files; keep other activity minimal for best results.

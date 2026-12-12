@@ -91,9 +91,6 @@
     </footer>
 
     <script type="module">
-      import { FFmpeg } from "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js";
-      import { fetchFile } from "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js";
-
       const statusEl = document.getElementById("status");
       const buttonEl = document.getElementById("transcode-button");
       const fileInputEl = document.getElementById("file-input");
@@ -106,7 +103,7 @@
       const muteWrapperEl = document.getElementById("mute-wrapper");
 
       let ffmpegInstance = null;
-      let lastInputName = null;
+      const inputName = "source";
       let currentObjectUrl = null;
 
       const presets = {
@@ -117,7 +114,11 @@
         },
         webm: {
           output: "output.webm",
-          videoArgs: ["-c:v", "libvpx-vp9", "-b:v", "1.5M", "-pix_fmt", "yuv420p"],
+          // Avoid VP9 lookahead buffers in the single-threaded WASM build.
+          videoArgs: [
+            "-c:v", "libvpx-vp9", "-threads", "1", "-deadline", "realtime",
+            "-cpu-used", "8", "-lag-in-frames", "0", "-b:v", "1.5M", "-pix_fmt", "yuv420p",
+          ],
           audioArgs: ["-c:a", "libopus", "-b:a", "128k"],
         },
         mp3: {
@@ -130,40 +131,38 @@
       const ensureFFmpeg = async () => {
         if (ffmpegInstance) return ffmpegInstance;
         statusEl.textContent = "Loading FFmpeg core (this can take a few seconds)…";
+        const { FFmpeg } = await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js");
         const ffmpeg = new FFmpeg();
         ffmpeg.on("log", ({ message }) => console.log(message));
         ffmpeg.on("progress", ({ progress }) => {
           statusEl.textContent = `Processing… ${(progress * 100).toFixed(1)}%`;
         });
-        await ffmpeg.load({
-          coreURL: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.4/dist/esm/ffmpeg-core.js",
-        });
         ffmpegInstance = ffmpeg;
+        await ffmpeg.load({
+          // Workers must start on this origin, even when the module supports CORS.
+          classWorkerURL: new URL("/tools/ffmpeg-transcoder/worker.js", window.location.origin).href,
+          coreURL: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.js",
+        }, { signal: AbortSignal.timeout(120000) });
         statusEl.textContent = "FFmpeg ready. Choose export settings and transcode.";
         return ffmpeg;
       };
 
-      const clearPreviousOutput = async (ffmpeg, filename) => {
-        try {
-          await ffmpeg.deleteFile(filename);
-        } catch (error) {
-          console.warn("No previous output to clear", error);
-        }
-      };
-
       const getScaleArgs = () => {
         const value = resolutionEl.value;
-        if (value === "original" || presetEl.value === "mp3") {
+        if (presetEl.value === "mp3") {
           return [];
         }
+        if (value === "original") {
+          return ["-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"];
+        }
         const [width, height] = value.split(":");
-        return ["-vf", `scale=${width}:${height}:force_original_aspect_ratio=decrease`];
+        return ["-vf", `scale='min(iw,${width})':'min(ih,${height})':force_original_aspect_ratio=decrease:force_divisible_by=2`];
       };
 
       const buildArgs = () => {
         const presetKey = presetEl.value;
         const { output, videoArgs, audioArgs } = presets[presetKey];
-        const args = ["-i", lastInputName, ...videoArgs];
+        const args = ["-i", inputName, ...videoArgs];
         if (presetKey !== "mp3") {
           if (muteAudioEl.checked) {
             args.push("-an");
@@ -208,7 +207,8 @@
           return;
         }
 
-        buttonEl.disabled = true;
+        buttonEl.disabled = fileInputEl.disabled = presetEl.disabled = true;
+        resolutionEl.disabled = muteAudioEl.disabled = true;
         buttonEl.textContent = "Transcoding…";
         resetResult();
 
@@ -218,26 +218,19 @@
 
           statusEl.textContent = "Preparing input file…";
 
-          const data = await fetchFile(file);
-          if (lastInputName && lastInputName !== file.name) {
-            try {
-              await ffmpeg.deleteFile(lastInputName);
-            } catch (error) {
-              console.warn("Unable to delete previous input", error);
-            }
-          }
-
-          await ffmpeg.writeFile(file.name, data);
-          lastInputName = file.name;
-
           const { args, output } = buildArgs();
-          await clearPreviousOutput(ffmpeg, output);
-
-          statusEl.textContent = "Starting FFmpeg…";
-          await ffmpeg.exec(args);
+          await ffmpeg.writeFile(inputName, new Uint8Array(await file.arrayBuffer()));
+          let outputData;
+          try {
+            statusEl.textContent = "Starting FFmpeg…";
+            const code = await ffmpeg.exec(args);
+            if (code !== 0) throw new Error(`FFmpeg exited with code ${code}`);
+            outputData = await ffmpeg.readFile(output);
+            if (!outputData.length) throw new Error("Empty output");
+          } finally {
+            await Promise.allSettled([ffmpeg.deleteFile(inputName), ffmpeg.deleteFile(output)]);
+          }
           statusEl.textContent = "Transcode complete.";
-
-          const outputData = await ffmpeg.readFile(output);
           const blob = new Blob([outputData.buffer], {
             type:
               presetEl.value === "mp4"
@@ -261,10 +254,15 @@
             videoEl.load();
           }
         } catch (error) {
+          ffmpegInstance?.terminate();
+          ffmpegInstance = null;
           console.error(error);
-          statusEl.textContent = "Transcode failed. Check the console for details.";
+          statusEl.textContent = error?.name === "AbortError"
+            ? "FFmpeg took too long to load. Check your connection and try again."
+            : "Could not transcode. Check the input tracks and export format, then retry.";
         } finally {
-          buttonEl.disabled = false;
+          buttonEl.disabled = fileInputEl.disabled = presetEl.disabled = false;
+          updateControlsForPreset();
           buttonEl.textContent = "Transcode";
         }
       });

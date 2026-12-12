@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unicode Lens · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Expose hidden characters and UTF-8 bytes"
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Unicode Lens</h1>
+        <p class="text-gray-600">Expose hidden characters and UTF-8 bytes</p>
+      </header>
+      <section class="card space-y-4">
+        <label
+          >Text<textarea spellcheck="false" rows="6" id="source">
+Café ☕​ 👩‍💻</textarea></label
+        ><button id="nfc" class="btn btn-primary">NFC</button
+        ><button id="nfd" class="btn btn-primary">NFD</button
+        ><button id="strip" class="btn btn-primary">
+          Remove format controls</button
+        ><button id="undo" class="btn btn-primary">Undo</button>
+        <div id="rows" class="font-mono text-sm divide-y"></div>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/unicode-lens"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import { $, live, report } from "/tools/workbench.js";
+      let previous;
+      const hex = (n, size) => n.toString(16).toUpperCase().padStart(size, "0");
+      const encoder = new TextEncoder();
+      const names = {
+        " ": "SPACE",
+        "\n": "LF",
+        "\t": "TAB",
+        "\u200b": "ZWSP",
+        "\u200c": "ZWNJ",
+        "\u200d": "ZWJ",
+        "\u00a0": "NBSP",
+        "\ufeff": "BOM",
+      };
+      function render() {
+        const text = $("source").value,
+          chars = Array.from(text);
+        $("undo").disabled = previous === undefined;
+        $("rows").replaceChildren();
+        let count = "";
+        if (Intl.Segmenter && text.length <= 10000) {
+          let n = 0;
+          for (const part of new Intl.Segmenter().segment(text)) n++;
+          count = n + " graphemes · ";
+        }
+        report(
+          count +
+            chars.length +
+            " code points · " +
+            encoder.encode(text).length +
+            " bytes" +
+            (chars.length > 500 ? " · First 500 shown" : ""),
+        );
+        function row(...cells) {
+          const div = document.createElement("div");
+          div.className = "grid grid-cols-3 py-2";
+          for (const value of cells) {
+            const span = document.createElement("bdi");
+            span.textContent = value;
+            div.append(span);
+          }
+          $("rows").append(div);
+        }
+        row("Glyph", "Code point", "UTF-8 hex");
+        for (const c of chars.slice(0, 500))
+          row(
+            names[c] || (/[\p{C}\p{Z}]/u.test(c) ? "Hidden" : c),
+            "U+" + hex(c.codePointAt(0), 4),
+            Array.from(encoder.encode(c), (n) => hex(n, 2)).join(" "),
+          );
+      }
+      for (const id of ["nfc", "nfd", "strip", "undo"])
+        $(id).onclick = () => {
+          const text = $("source").value;
+          $("source").value =
+            id === "undo"
+              ? previous
+              : id === "strip"
+                ? text.replace(/\p{Cf}/gu, "")
+                : text.normalize(id.toUpperCase());
+          previous = id === "undo" ? undefined : text;
+          render();
+        };
+      live(render);
+    </script>
+  </body>
+</html>
