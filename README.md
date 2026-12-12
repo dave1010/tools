@@ -59,6 +59,7 @@ Tools live in the [`./tools`](./tools) directory.
 - [DuckDB Playground](https://tools.dave.engineer/tools/duckdb-playground) — Run DuckDB SQL in browser
 - [GitHub Device Login](https://tools.dave.engineer/tools/github-device-login) — Start the GitHub device flow and store the resulting access token locally.
 - [GitHub File to Scratch Pad](https://tools.dave.engineer/tools/github-file-to-scratchpad) — Import GitHub files into Scratch Pad
+- [GitHub Repository City](https://tools.dave.engineer/tools/repo-city) — Explore code and history in 3D
 - [JSON Formatter](https://tools.dave.engineer/tools/json-formatter) — Format and validate JSON data
 - [JSON to TypeScript](https://tools.dave.engineer/tools/json-to-types) — Infer TypeScript types from sample JSON
 - [MicroPython Web REPL](https://tools.dave.engineer/tools/micropython-repl) — Try MicroPython snippets in-browser
@@ -69,6 +70,7 @@ Tools live in the [`./tools`](./tools) directory.
 ### Learning & Education
 
 - [Decay Lab](https://tools.dave.engineer/tools/decay-lab) — Visualize exponential decay and half-life
+- [Mechanical Sandbox](https://tools.dave.engineer/tools/mechanical-sandbox) — Build gear trains and simulate moving linkages
 - [Rhythm Wheel](https://tools.dave.engineer/tools/rhythm-wheel) — Build and export interlocking Euclidean rhythms
 - [Times Tables Trainer](https://tools.dave.engineer/tools/times-tables-trainer) — Practice multiplication with spaced repetition
 
@@ -87,6 +89,7 @@ Tools live in the [`./tools`](./tools) directory.
 - [Pendulum Studio](https://tools.dave.engineer/tools/pendulum-visualizer) — Interactive single, double, and triple pendulum playground.
 - [Perspective Grid Designer](https://tools.dave.engineer/tools/perspective-grid-designer) — Interactive vanishing-point grid generator
 - [Pixel Compare](https://tools.dave.engineer/tools/pixel-compare) — Reveal visual changes between two images
+- [Solar Shadow Simulator](https://tools.dave.engineer/tools/solar-shadow) — Model sunlight, shadows and solar potential
 - [Venn Diagram Creator](https://tools.dave.engineer/tools/venn-diagram-creator) — Build customizable Venn diagrams with adjustable overlaps and styling.
 
 ### Measurement & Sensors
@@ -96,7 +99,9 @@ Tools live in the [`./tools`](./tools) directory.
 - [Compass](https://tools.dave.engineer/tools/compass) — Heading indicator with magnetometer data
 - [Counter](https://tools.dave.engineer/tools/counter) — Shared counter with a Cloudflare KV-backed increment button.
 - [Interval Timer](https://tools.dave.engineer/tools/interval-timer) — Customisable HIIT-style session timer
+- [Photo to CAD](https://tools.dave.engineer/tools/photo-to-cad) — Trace and measure flat parts from photographs
 - [Time](https://tools.dave.engineer/tools/time) — Full-screen clock with sync overlay
+- [Video Motion Analysis Lab](https://tools.dave.engineer/tools/motion-lab) — Track motion and measure physics in video
 
 ### Productivity & Writing
 
