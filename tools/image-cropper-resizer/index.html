@@ -51,6 +51,7 @@
                     <option value="1">1:1 (Square)</option>
                     <option value="16/9">16:9 (Widescreen)</option>
                     <option value="4/3">4:3 (Classic)</option>
+                    <option value="4/5">4:5 (Portrait)</option>
                     <option value="3/2">3:2 (Photo)</option>
                     <option value="custom">Custom…</option>
                   </select>
@@ -255,6 +256,8 @@
       const exportInfo = document.getElementById("export-info");
       const zoomInfo = document.getElementById("zoom-info");
 
+      // Cropper creates its own image nodes, so keep the URL until replacement.
+      let imageUrl;
       let cropper = null;
       let dimensionDirty = false;
       let lastCropData = null;
@@ -359,43 +362,46 @@
           return;
         }
 
-        const url = URL.createObjectURL(file);
+        if (cropper) cropper.destroy();
+        cropper = null;
+        if (imageUrl) URL.revokeObjectURL(imageUrl);
+        imageUrl = URL.createObjectURL(file);
+        lastCropData = null;
+        enableControls(false);
+        updateCropDetails(null);
+        aspectRatioSelect.value = "free";
+        customAspectPanel.classList.add("hidden");
+        rotateRange.value = "0";
+        previewImage.onerror = () => {
+          statusMessage.textContent = "Unable to read this image.";
+          placeholder.classList.remove("hidden");
+          previewImage.classList.add("opacity-0");
+        };
         previewImage.onload = () => {
-          URL.revokeObjectURL(url);
           placeholder.classList.add("hidden");
           previewImage.classList.remove("opacity-0");
-          if (cropper) {
-            cropper.replace(previewImage.src, false);
-          } else {
-            cropper = new Cropper(previewImage, {
-              viewMode: 1,
-              autoCropArea: 1,
-              responsive: true,
-              background: false,
-              checkOrientation: false,
-              ready() {
-                enableControls(true);
-                resetDimensionDirty();
-                updateZoomInfo();
-              },
-              crop(event) {
-                updateCropDetails(event.detail);
-                if (!dimensionDirty) {
-                  updateExportInfo();
-                }
-                updateZoomInfo();
-              },
-              zoom() {
-                updateZoomInfo();
-              },
-            });
-          }
-          enableControls(true);
-          resetDimensionDirty();
-          updateZoomInfo();
-          statusMessage.textContent = "";
+          cropper = new Cropper(previewImage, {
+            viewMode: 1,
+            autoCropArea: 1,
+            responsive: true,
+            background: false,
+            checkOrientation: false,
+            ready() {
+              enableControls(true);
+              resetDimensionDirty();
+              updateCropDetails(cropper.getData());
+              updateZoomInfo();
+            },
+            crop(event) {
+              updateCropDetails(event.detail);
+              updateZoomInfo();
+            },
+            zoom() {
+              requestAnimationFrame(updateZoomInfo);
+            },
+          });
         };
-        previewImage.src = url;
+        previewImage.src = imageUrl;
       };
 
       fileInput.addEventListener("change", (event) => {
@@ -434,6 +440,7 @@
           return;
         }
         const value = aspectRatioSelect.value;
+        resetDimensionDirty();
         if (value === "custom") {
           customAspectPanel.classList.remove("hidden");
           if (lastCropData) {
@@ -474,7 +481,6 @@
         if (width > 0 && height > 0) {
           const ratio = width / height;
           cropper.setAspectRatio(ratio);
-          customAspectPanel.classList.add("hidden");
           aspectRatioSelect.value = "custom";
           statusMessage.textContent = "";
         } else {
@@ -510,6 +516,10 @@
             return;
         }
         dimensionDirty = true;
+        const ratio = Number(outputWidthInput.value) / Number(outputHeightInput.value);
+        aspectRatioSelect.value = ratio === 1 ? "1" : ratio > 1 ? "16/9" : "4/5";
+        customAspectPanel.classList.add("hidden");
+        cropper.setAspectRatio(ratio);
         updateExportInfo();
       };
 
@@ -580,6 +590,9 @@
         if (!cropper) {
           return;
         }
+        aspectRatioSelect.value = "free";
+        customAspectPanel.classList.add("hidden");
+        cropper.setAspectRatio(NaN);
         cropper.reset();
         rotateRange.value = "0";
         zoomRange.value = "1";
@@ -609,16 +622,27 @@
           statusMessage.textContent = "Set valid export dimensions first.";
           return;
         }
-        const canvas = cropper.getCroppedCanvas({
+        if (width > 16384 || height > 16384 || width * height > 32000000) {
+          statusMessage.textContent = "Choose dimensions up to 16384 px and 32 megapixels.";
+          return;
+        }
+        const cropped = cropper.getCroppedCanvas({
           width,
           height,
           imageSmoothingEnabled: true,
           imageSmoothingQuality: smoothingSelect.value,
         });
-        if (!canvas) {
+        if (!cropped || !cropped.width || !cropped.height) {
           statusMessage.textContent = "Unable to create a cropped canvas.";
           return;
         }
+        // Cropper treats width and height as bounds. Custom exports may need both exact.
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        context.imageSmoothingQuality = smoothingSelect.value;
+        context.drawImage(cropped, 0, 0, width, height);
         canvas.toBlob(
           (blob) => {
             if (blob) {

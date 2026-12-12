@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cut List Planner · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Pack lengths into stock and estimate waste"
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Cut List Planner</h1>
+        <p class="text-gray-600">Pack lengths into stock and estimate waste</p>
+      </header>
+      <section class="card space-y-4">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label
+            >Stock length (mm)<input
+              class="rounded-lg"
+              type="number"
+              id="stock"
+              value="2400" /></label
+          ><label
+            >Kerf per piece (mm)<input
+              class="rounded-lg"
+              type="number"
+              id="kerf"
+              value="3"
+          /></label>
+        </div>
+        <label
+          >Length × quantity, one per line<textarea
+            spellcheck="false"
+            rows="6"
+            id="source"
+          >
+1200 x 2
+850 x 3
+375 x 4
+180 x 5</textarea>
+        </label>
+        <div id="chart" class="text-sm"></div>
+        <button id="save" class="btn btn-primary">Download CSV</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a href="https://github.com/dave1010/tools/tree/main/tools/cut-list"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import { $, bar, live, report, download } from "/tools/workbench.js";
+
+      let csv;
+      $("save").onclick = () =>
+        download(new Blob([csv], { type: "text/csv" }), "cuts.csv");
+      live(() => {
+        $("chart").replaceChildren();
+        $("save").disabled = true;
+        try {
+          const lines = $("source")
+            .value.trim()
+            .split(/\n/)
+            .map((line) => line.trim())
+            .filter(Boolean);
+          if (!lines.length) throw Error("Enter at least one line.");
+
+          const stock = $("stock").valueAsNumber,
+            kerf = $("kerf").valueAsNumber;
+          if (
+            !Number.isSafeInteger(stock) ||
+            stock <= 0 ||
+            stock > 1e9 ||
+            !Number.isSafeInteger(kerf) ||
+            kerf < 0
+          )
+            throw Error(
+              "Use whole millimetres and positive stock up to 1 billion mm.",
+            );
+          const pieces = [];
+          for (const line of lines) {
+            const match = line.match(/^(\d+)(?:\s*[x×*]\s*(\d+))?$/i);
+            if (!match) throw Error("Expected length × quantity on each line.");
+            const length = Number(match[1]),
+              count = Number(match[2] ?? 1);
+            if (!length || length + kerf > stock)
+              throw Error("Each positive length plus kerf must fit the stock.");
+            if (!count || pieces.length + count > 500)
+              throw Error("Use positive quantities totalling up to 500.");
+            pieces.push(...Array(count).fill(length));
+          }
+          const bins = [];
+          for (const length of pieces.sort((a, b) => b - a)) {
+            let best;
+            for (const bin of bins)
+              if (bin.left >= length + kerf && (!best || bin.left < best.left))
+                best = bin;
+            if (!best) {
+              best = { left: stock, cuts: [] };
+              bins.push(best);
+            }
+            best.cuts.push(length);
+            best.left -= length + kerf;
+          }
+          csv = "Stock,Cuts (mm),Offcut (mm)\r\n";
+          let waste = 0;
+          bins.forEach(({ cuts, left }, i) => {
+            bar(
+              "#" +
+                (i + 1) +
+                " · " +
+                cuts.join(" + ") +
+                " · " +
+                left +
+                " mm left",
+              cuts.flatMap((v, j) => [
+                [(100 * v) / stock, j % 2 ? "#38bdf8" : "#2563eb"],
+                [(100 * kerf) / stock, "#fbbf24"],
+              ]),
+            );
+            csv += [i + 1, cuts.join(" + "), left].join(",") + "\r\n";
+            waste += left;
+          });
+          report(
+            bins.length +
+              " stock lengths · " +
+              pieces.length +
+              " pieces · " +
+              waste +
+              " mm offcuts · " +
+              pieces.length * kerf +
+              " mm kerf",
+          );
+
+          $("save").disabled = false;
+        } catch (e) {
+          report(e.message);
+        }
+      });
+    </script>
+  </body>
+</html>
