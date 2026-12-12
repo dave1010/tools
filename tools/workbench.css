@@ -1,0 +1,48 @@
+section {
+  overflow-wrap: anywhere;
+}
+label {
+  display: block;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+input,
+textarea,
+select {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  accent-color: #2563eb;
+}
+textarea,
+pre {
+  font:
+    0.9rem/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+textarea,
+select,
+input[type="color"] {
+  border-radius: 0.6rem;
+}
+input[type="color"] {
+  height: 3rem;
+  cursor: pointer;
+}
+pre {
+  padding: 1rem;
+  border-radius: 0.8rem;
+  background: #0f172a;
+  color: #bae6fd;
+  max-height: 28rem;
+  overflow: auto;
+}
+button {
+  margin-right: 0.4rem;
+}
+#status:empty {
+  display: none;
+}

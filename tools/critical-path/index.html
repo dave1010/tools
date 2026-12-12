@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Critical Path Planner · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Find schedule bottlenecks and spare time"
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Critical Path Planner</h1>
+        <p class="text-gray-600">Find schedule bottlenecks and spare time</p>
+      </header>
+      <section class="card space-y-4">
+        <label
+          >Task, days, prerequisites<textarea
+            spellcheck="false"
+            rows="6"
+            id="source"
+          >
+Design, 3
+Prototype, 5, Design
+Copy, 2, Design
+Review, 2, Prototype, Copy
+Launch, 1, Review</textarea>
+        </label>
+        <div id="chart" class="text-sm"></div>
+        <button id="save" class="btn btn-primary">Download CSV</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/critical-path"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import { $, bar, live, report, download } from "/tools/workbench.js";
+
+      let csv;
+      $("save").onclick = () =>
+        download(new Blob([csv], { type: "text/csv" }), "schedule.csv");
+      live(() => {
+        $("chart").replaceChildren();
+        $("save").disabled = true;
+        try {
+          const lines = $("source")
+            .value.trim()
+            .split(/\n/)
+            .map((line) => line.trim())
+            .filter(Boolean);
+          if (!lines.length) throw Error("Enter at least one line.");
+
+          if (lines.length > 200) throw Error("Use up to 200 tasks.");
+          const tasks = new Map(),
+            order = [];
+          for (const line of lines) {
+            const [name, days, ...deps] = line.split(",").map((s) => s.trim());
+            if (!/^\p{L}[^"]*$/u.test(name) || tasks.has(name))
+              throw Error(
+                "Use unique names starting with a letter and without quotes.",
+              );
+            if (!/^\d+$/.test(days || "") || +days < 1 || +days > 1000000)
+              throw Error("Enter 1 to 1,000,000 whole days per task.");
+            tasks.set(name, { name, days: +days, deps });
+          }
+          function finish(name) {
+            const task = tasks.get(name);
+            if (!task) throw Error("Unknown prerequisite “" + name + "”");
+            if (task.end) return task.end;
+            if (task.visiting)
+              throw Error("Circular dependency involving " + name);
+            task.visiting = true;
+            task.start = Math.max(0, ...task.deps.map(finish));
+            task.end = task.start + task.days;
+            order.push(task);
+            return task.end;
+          }
+          const total = Math.max(...Array.from(tasks.keys(), finish));
+          for (const task of order) task.latest = total;
+          for (const task of [...order].reverse()) {
+            task.slack = task.latest - task.end;
+            for (const name of task.deps) {
+              const dep = tasks.get(name);
+              dep.latest = Math.min(dep.latest, task.latest - task.days);
+            }
+          }
+          csv = "Task,Start,Finish,Slack\r\n";
+          for (const task of order.sort((a, b) => a.start - b.start)) {
+            const { name, start, end, days, slack } = task;
+            bar(
+              name +
+                " · " +
+                start +
+                "–" +
+                end +
+                (slack ? " · " + slack + " days slack" : " · critical"),
+              [
+                [(100 * start) / total, "transparent"],
+                [(100 * days) / total, slack ? "#0d9488" : "#2563eb"],
+              ],
+            );
+            csv += [name, start, end, slack].join(",") + "\r\n";
+          }
+          report(
+            total +
+              " days · " +
+              order.filter((t) => !t.slack).length +
+              " critical tasks",
+          );
+
+          $("save").disabled = false;
+        } catch (e) {
+          report(e.message);
+        }
+      });
+    </script>
+  </body>
+</html>

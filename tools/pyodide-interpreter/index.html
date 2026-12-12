@@ -86,8 +86,8 @@
 
       const setStatus = (message, variant = "info") => {
         statusBox.textContent = message;
-        statusBox.classList.remove(...Object.values(statusClasses));
-        statusBox.classList.add(statusClasses[variant] ?? statusClasses.info);
+        statusBox.classList.remove(...Object.values(statusClasses).flatMap(classes => classes.split(" ")));
+        statusBox.classList.add(...(statusClasses[variant] ?? statusClasses.info).split(" "));
       };
 
       const formatPrompt = (code) => {
@@ -200,7 +200,8 @@ def execute(code: str):
             exec(compiled, user_globals, user_globals)
             if eval_expr is not None:
                 value = eval(compile(eval_expr, "<repl>", "eval"), user_globals, user_globals)
-                result_repr = repr(value)
+                if value is not None:
+                    result_repr = repr(value)
     except SystemExit as exc:
         error_text = f"SystemExit: {exc}"
     except Exception:
@@ -223,7 +224,7 @@ def execute(code: str):
 
       const runCode = async () => {
         const code = codeInput.value;
-        if (!pyodide || !code.trim()) {
+        if (runButton.disabled || !pyodide || !code.trim()) {
           return;
         }
 
@@ -233,7 +234,7 @@ def execute(code: str):
         try {
           pyodide.globals.set("__code_to_run", code);
           const result = await pyodide.runPythonAsync("execute(__code_to_run)");
-          const output = result.toJs({ create_proxies: false });
+          const output = result.toJs({ create_proxies: false, dict_converter: Object.fromEntries });
           result.destroy?.();
           appendEntry({
             code,

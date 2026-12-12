@@ -13,6 +13,7 @@ Tools live in the [`./tools`](./tools) directory.
 ### AI & Machine Learning
 
 - [Cerebras LLM Inference](https://tools.dave.engineer/tools/cerebras-llm-inference) — Chat with Cerebras models via the built-in proxy worker
+- [Okapi BM25 Ranker](https://tools.dave.engineer/tools/okapi-bm25) — Score documents with Okapi BM25
 - [Prompt to Web Page](https://tools.dave.engineer/tools/prompt-to-web-page) — Turn a short idea into a rendered web page
 - [TensorFlow.js Linear Fit Lab](https://tools.dave.engineer/tools/js-tensorflow-linear-fit) — Train a tiny regression demo.
 - [Tool Calling Demo](https://tools.dave.engineer/tools/tool-calling-demo) — Watch Cerebras tool calls unfold
@@ -27,41 +28,59 @@ Tools live in the [`./tools`](./tools) directory.
 ### Calculators & Planners
 
 - [2D Size Comparator](https://tools.dave.engineer/tools/area-size-comparator) — Visualize and compare rectangular dimensions with overlays.
+- [Critical Path Planner](https://tools.dave.engineer/tools/critical-path) — Find schedule bottlenecks and spare time
+- [Cut List Planner](https://tools.dave.engineer/tools/cut-list) — Pack lengths into stock and estimate waste
 - [Lux to ANSI Throw Converter](https://tools.dave.engineer/tools/lux-to-ansi-throw) — Estimate projector throw from lux readings
+- [Peukert Battery Runtime Estimator](https://tools.dave.engineer/tools/battery-peukert-runtime) — Estimate runtime using Peukert's law
 - [Running Pace Planner](https://tools.dave.engineer/tools/running-pace-planner) — Plan running pace, splits, and finish time
 - [Software Development Estimator](https://tools.dave.engineer/tools/software-development-estimator) — Rough timelines for development projects.
 - [Speed Unit Converter](https://tools.dave.engineer/tools/speed-unit-converter) — Convert speed units instantly
+- [Timezone Overlap Finder](https://tools.dave.engineer/tools/timezone-overlap-finder) — Find meeting windows across timezones
 
 ### Data & File Conversion
 
 - [Basic QR Code Generator](https://tools.dave.engineer/tools/basic-qr-code) — Generate QR codes from text
+- [Contact Sheet Maker](https://tools.dave.engineer/tools/contact-sheet) — Arrange photos into a labelled PNG
 - [CSV ⇄ Markdown Table Converter](https://tools.dave.engineer/tools/csv-markdown-table) — Convert tables between CSV and Markdown
+- [JSON Dedupe & Simplify](https://tools.dave.engineer/tools/json-simplifier) — Shrink JSON for docs and prompt examples.
 - [Morse Code to Text](https://tools.dave.engineer/tools/morse-code-to-text) — Tap or hold to transcribe Morse code into plain text
 - [OpenSCAD to STL](https://tools.dave.engineer/tools/openscad-to-stl) — Compile OpenSCAD designs into STL files.
 - [QR Code Reader](https://tools.dave.engineer/tools/qr-code-reader) — Upload QR code image and extract text/URL
+- [Sound Sweep Designer](https://tools.dave.engineer/tools/sound-sweep) — Synthesise custom sound effects as WAV
 
 ### Developer Tools
 
+- [Copilot Session Viewer](https://tools.dave.engineer/tools/copilot-session-viewer) — Render Copilot JSON exports like chat transcripts.
+- [Debug Log Inspector](https://tools.dave.engineer/tools/debug-log-inspector) — Spot and summarize runtime errors
 - [DNS Lookup](https://tools.dave.engineer/tools/dns-lookup) — Query DNS records using Cloudflare's resolver
 - [DuckDB Playground](https://tools.dave.engineer/tools/duckdb-playground) — Run DuckDB SQL in browser
 - [GitHub Device Login](https://tools.dave.engineer/tools/github-device-login) — Start the GitHub device flow and store the resulting access token locally.
+- [GitHub File to Scratch Pad](https://tools.dave.engineer/tools/github-file-to-scratchpad) — Import GitHub files into Scratch Pad
 - [JSON Formatter](https://tools.dave.engineer/tools/json-formatter) — Format and validate JSON data
+- [JSON to TypeScript](https://tools.dave.engineer/tools/json-to-types) — Infer TypeScript types from sample JSON
 - [Regex Playground](https://tools.dave.engineer/tools/regex-playground) — Experiment with regular expressions and sample strings
+- [Unicode Lens](https://tools.dave.engineer/tools/unicode-lens) — Expose hidden characters and UTF-8 bytes
 
 ### Learning & Education
 
+- [Decay Lab](https://tools.dave.engineer/tools/decay-lab) — Visualize exponential decay and half-life
+- [Rhythm Wheel](https://tools.dave.engineer/tools/rhythm-wheel) — Build and export interlocking Euclidean rhythms
 - [Times Tables Trainer](https://tools.dave.engineer/tools/times-tables-trainer) — Practice multiplication with spaced repetition
 
 ### Mapping & Visualization
 
 - [3D Game of Life](https://tools.dave.engineer/tools/3d-game-of-life) — Explore animated voxel life simulation
 - [Color Name Lab](https://tools.dave.engineer/tools/color-name-lab) — Generate fresh names for colors
+- [Curve Loom](https://tools.dave.engineer/tools/curve-loom) — Design intricate looping patterns as SVG
+- [Duotone Studio](https://tools.dave.engineer/tools/duotone) — Remap photo tones with two colours
 - [Fractal Playground](https://tools.dave.engineer/tools/fractal-playground) — Interactive Mandelbrot and Julia explorer
 - [GBFS Explorer](https://tools.dave.engineer/tools/gbfs-explorer) — Browse shared mobility feeds on an interactive map
 - [Map Explorer](https://tools.dave.engineer/tools/map-explorer) — Full screen map with geolocation button
 - [Map Overlay Aligner](https://tools.dave.engineer/tools/map-overlay-aligner) — Align custom map images with basemap
+- [Multi Timezone Visualizer](https://tools.dave.engineer/tools/multi-timezone-visualizer) — Compare global time windows at center.
 - [Pendulum Studio](https://tools.dave.engineer/tools/pendulum-visualizer) — Interactive single, double, and triple pendulum playground.
 - [Perspective Grid Designer](https://tools.dave.engineer/tools/perspective-grid-designer) — Interactive vanishing-point grid generator
+- [Pixel Compare](https://tools.dave.engineer/tools/pixel-compare) — Reveal visual changes between two images
 - [Venn Diagram Creator](https://tools.dave.engineer/tools/venn-diagram-creator) — Build customizable Venn diagrams with adjustable overlaps and styling.
 
 ### Measurement & Sensors
@@ -71,13 +90,19 @@ Tools live in the [`./tools`](./tools) directory.
 - [Compass](https://tools.dave.engineer/tools/compass) — Heading indicator with magnetometer data
 - [Counter](https://tools.dave.engineer/tools/counter) — Shared counter with a Cloudflare KV-backed increment button.
 - [Interval Timer](https://tools.dave.engineer/tools/interval-timer) — Customisable HIIT-style session timer
+- [Time](https://tools.dave.engineer/tools/time) — Full-screen clock with sync overlay
 
 ### Productivity & Writing
 
 - [Bible Verse Explorer](https://tools.dave.engineer/tools/bible-browser) — Browse NET Bible passages by book and chapter.
+- [Decision Matrix Builder](https://tools.dave.engineer/tools/decision-matrix-builder) — Compare options with weighted criteria
+- [EMF Favourites Comparison](https://tools.dave.engineer/tools/emf-favourites-comparison) — Compare EMF Camp favourite schedules
+- [Expiring Note Link](https://tools.dave.engineer/tools/expiring-note) — Share notes that expire automatically
+- [Live HTML Previewer](https://tools.dave.engineer/tools/html-live-preview) — Paste HTML and see an instant rendered preview with copy options
 - [Markdown to HTML Converter](https://tools.dave.engineer/tools/markdown-to-html) — Convert Markdown content into HTML
 - [Rich Text to Markdown Converter](https://tools.dave.engineer/tools/rich-text-to-markdown) — Paste formatted content and copy the Markdown result
 - [Scratch Pad](https://tools.dave.engineer/tools/scratch-pad) — Quick notes with local storage
+- [Shareable Message Link](https://tools.dave.engineer/tools/shareable-message) — Encode notes into shareable URLs instantly
 - [Text Case Converter](https://tools.dave.engineer/tools/text-case-converter) — Quickly change text letter casing
 - [Word & Character Count](https://tools.dave.engineer/tools/word-character-count) — Count words and characters instantly
 
