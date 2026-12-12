@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Curve Loom · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Design intricate looping patterns as SVG"
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Curve Loom</h1>
+        <p class="text-gray-600">Design intricate looping patterns as SVG</p>
+      </header>
+      <section class="card space-y-4">
+        <div id="art" class="rounded-xl bg-gray-900"></div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label
+            >Outer frequency
+            <output for="a" class="float-right text-brand-700">17</output
+            ><input type="range" id="a" min="1" max="80" value="17" /></label
+          ><label
+            >Inner frequency
+            <output for="b" class="float-right text-brand-700">38</output
+            ><input type="range" id="b" min="1" max="80" value="38" /></label
+          ><label
+            >Inner radius
+            <output for="radius" class="float-right text-brand-700">129</output
+            ><input
+              type="range"
+              id="radius"
+              min="1"
+              max="210"
+              value="129" /></label
+          ><label>Ink<input type="color" id="ink" value="#38bdf8" /></label>
+        </div>
+        <button id="random" class="btn btn-primary">Shuffle</button
+        ><button id="save" class="btn btn-primary">Download SVG</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a href="https://github.com/dave1010/tools/tree/main/tools/curve-loom"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import { $, num, live, download, report } from "/tools/workbench.js";
+      function gcd(a, b) {
+        return b ? gcd(b, a % b) : a;
+      }
+      function render() {
+        const a = num("a"),
+          b = num("b"),
+          r = num("radius"),
+          factor = gcd(a, b);
+        const steps = (100 * Math.max(a, b)) / factor;
+        const points = [];
+        for (let i = 0; i < steps; i++) {
+          const t = (i * 2 * Math.PI) / steps / factor;
+          points.push(
+            [
+              (225 * Math.cos(a * t) + r * Math.cos(b * t)).toFixed(2),
+              (225 * Math.sin(a * t) - r * Math.sin(b * t)).toFixed(2),
+            ].join(","),
+          );
+        }
+        const svg = document.createElementNS(
+          "http://www.w3.org/2000/svg",
+          "svg",
+        );
+        svg.setAttribute("viewBox", "-460 -460 920 920");
+        svg.style.maxHeight = "54vh";
+        svg.style.width = "100%";
+        const line = document.createElementNS(svg.namespaceURI, "polygon");
+        line.setAttribute("points", points.join(" "));
+        line.setAttribute("stroke", $("ink").value);
+        line.setAttribute("fill", "none");
+        line.setAttribute("stroke-width", "1.6");
+        svg.append(line);
+        $("art").replaceChildren(svg);
+        report((a + b) / factor + " lobes · Transparent export");
+      }
+      $("random").onclick = () => {
+        for (const id of ["a", "b", "radius"])
+          $(id).value = 1 + Math.floor(Math.random() * Number($(id).max));
+        $("a").dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      $("save").onclick = () => {
+        const copy = $("art").firstChild.cloneNode(true);
+        copy.removeAttribute("style");
+        copy.setAttribute("width", 920);
+        copy.setAttribute("height", 920);
+        download(
+          new Blob([new XMLSerializer().serializeToString(copy)], {
+            type: "image/svg+xml",
+          }),
+          "loom.svg",
+        );
+      };
+      live(render);
+    </script>
+  </body>
+</html>

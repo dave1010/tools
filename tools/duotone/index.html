@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Duotone Studio · tools.dave.engineer</title>
+    <meta name="description" content="Remap photo tones with two colours" />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Duotone Studio</h1>
+        <p class="text-gray-600">Remap photo tones with two colours</p>
+      </header>
+      <section class="card space-y-4">
+        <label
+          >Choose a photo<input
+            type="file"
+            accept="image/*"
+            id="image" /></label
+        ><canvas
+          id="view"
+          width="960"
+          height="480"
+          class="w-full rounded-xl"
+        ></canvas>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label>Shadows<input type="color" id="dark" value="#21115c" /></label
+          ><label
+            >Highlights<input type="color" id="light" value="#ffbb68"
+          /></label>
+        </div>
+        <label
+          >Contrast (%)
+          <output for="contrast" class="float-right text-brand-700">115</output
+          ><input
+            type="range"
+            id="contrast"
+            min="0"
+            max="250"
+            value="115" /></label
+        ><button id="swap" class="btn btn-primary">Swap colours</button
+        ><button id="save" class="btn btn-primary">Download PNG</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a href="https://github.com/dave1010/tools/tree/main/tools/duotone"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import {
+        $,
+        num,
+        live,
+        photo,
+        sample,
+        png,
+        report,
+      } from "/tools/workbench.js";
+      let image = sample();
+      const view = $("view"),
+        ctx = view.getContext("2d", { willReadFrequently: true });
+      function render() {
+        view.width = image.width;
+        view.height = image.height;
+        ctx.drawImage(image, 0, 0);
+        const pixels = ctx.getImageData(0, 0, view.width, view.height),
+          p = pixels.data;
+        const [a, b] = ["dark", "light"].map((id) =>
+          $(id)
+            .value.slice(1)
+            .match(/../g)
+            .map((hex) => parseInt(hex, 16)),
+        );
+        const contrast = num("contrast") / 100;
+        for (let i = 0; i < p.length; i += 4) {
+          const y =
+            (0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2]) / 255;
+          const t = Math.min(1, Math.max(0, (y - 0.5) * contrast + 0.5));
+          for (let c = 0; c < 3; c++) p[i + c] = a[c] + t * (b[c] - a[c]);
+        }
+        ctx.putImageData(pixels, 0, 0);
+        report(view.width + " × " + view.height + " px");
+      }
+      $("swap").onclick = () => {
+        [$("dark").value, $("light").value] = [
+          $("light").value,
+          $("dark").value,
+        ];
+        render();
+      };
+      $("image").onchange = async () => {
+        const file = $("image").files[0];
+        if (!file) return;
+        try {
+          const next = await photo(file);
+          if (file !== $("image").files[0]) return;
+          image = next;
+          render();
+        } catch {
+          report("Could not read this photo.");
+        }
+      };
+      live(render);
+      png("duotone");
+    </script>
+  </body>
+</html>
