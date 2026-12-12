@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contact Sheet Maker · tools.dave.engineer</title>
+    <meta name="description" content="Arrange photos into a labelled PNG" />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Contact Sheet Maker</h1>
+        <p class="text-gray-600">Arrange photos into a labelled PNG</p>
+      </header>
+      <section class="card space-y-4">
+        <label
+          >Choose photos (up to 48)<input
+            type="file"
+            accept="image/*"
+            id="photos"
+            multiple
+        /></label>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label
+            >Columns
+            <output for="cols" class="float-right text-brand-700">3</output
+            ><input type="range" id="cols" min="1" max="6" value="3" /></label
+          ><label
+            >Layout<select id="fit">
+              <option>Fit</option>
+              <option>Fill</option>
+            </select></label
+          >
+        </div>
+        <canvas
+          id="view"
+          width="960"
+          height="480"
+          class="w-full rounded-xl"
+        ></canvas
+        ><label
+          ><input class="inline w-auto" type="checkbox" checked id="names" />
+          Include filenames</label
+        ><button id="save" class="btn btn-primary">Download PNG</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/contact-sheet"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import {
+        $,
+        num,
+        live,
+        photo,
+        sample,
+        png,
+        report,
+      } from "/tools/workbench.js";
+      let photos = Array.from({ length: 6 }, (_, i) => [
+          sample(40 * i - 200),
+          "Frame 0" + (i + 1),
+        ]),
+        skipped = 0;
+      function render() {
+        const cols = Math.min(num("cols"), photos.length),
+          h = $("names").checked ? 284 : 252;
+        const view = $("view"),
+          ctx = view.getContext("2d");
+        view.width = cols * 372 + 12;
+        view.height = Math.ceil(photos.length / cols) * h + 12;
+        ctx.fillStyle = "#10192e";
+        ctx.fillRect(0, 0, view.width, view.height);
+        photos.forEach(([image, name], i) => {
+          const x = 12 + (i % cols) * 372,
+            y = 12 + Math.floor(i / cols) * h;
+          const scale = ($("fit").value === "Fit" ? Math.min : Math.max)(
+            360 / image.width,
+            240 / image.height,
+          );
+          const w = image.width * scale,
+            height = image.height * scale;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x, y, 360, 240);
+          ctx.clip();
+          ctx.drawImage(
+            image,
+            x + (360 - w) / 2,
+            y + (240 - height) / 2,
+            w,
+            height,
+          );
+          ctx.restore();
+          if ($("names").checked) {
+            ctx.fillStyle = "white";
+            ctx.font = "18px sans-serif";
+            ctx.fillText(name, x, y + 264, 360);
+          }
+        });
+        report(
+          photos.length +
+            " images · " +
+            view.width +
+            " × " +
+            view.height +
+            " px" +
+            (skipped ? " · " + skipped + " skipped" : ""),
+        );
+      }
+      $("photos").onchange = async () => {
+        const files = [...$("photos").files];
+        if (!files.length) return;
+        if (files.length > 48) return report("Choose up to 48 images.");
+        $("photos").disabled = $("save").disabled = true;
+        const next = [];
+        for (const file of files) {
+          report("Reading " + file.name);
+          try {
+            next.push([await photo(file, 720), file.name]);
+          } catch {
+            /* Count unsupported files below. */
+          }
+        }
+        $("photos").disabled = $("save").disabled = false;
+        if (!next.length) return report("No readable images selected.");
+        photos = next;
+        skipped = files.length - next.length;
+        render();
+      };
+      live(render);
+      png("contact-sheet");
+    </script>
+  </body>
+</html>

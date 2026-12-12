@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rhythm Wheel · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Build and export interlocking Euclidean rhythms"
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Rhythm Wheel</h1>
+        <p class="text-gray-600">
+          Build and export interlocking Euclidean rhythms
+        </p>
+      </header>
+      <section class="card space-y-4">
+        <canvas
+          id="view"
+          width="960"
+          height="480"
+          class="w-full rounded-xl"
+        ></canvas>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label
+            >Steps
+            <output for="steps" class="float-right text-brand-700">16</output
+            ><input
+              type="range"
+              id="steps"
+              min="4"
+              max="32"
+              value="16" /></label
+          ><label
+            >Tempo (BPM)
+            <output for="tempo" class="float-right text-brand-700">115</output
+            ><input
+              type="range"
+              id="tempo"
+              min="50"
+              max="200"
+              value="115" /></label
+          ><label
+            >Drum hits
+            <output for="kick" class="float-right text-brand-700">5</output
+            ><input type="range" id="kick" min="0" max="16" value="5" /></label
+          ><label
+            >Bell hits
+            <output for="bell" class="float-right text-brand-700">7</output
+            ><input type="range" id="bell" min="0" max="16" value="7"
+          /></label>
+        </div>
+        <label
+          >Bell rotation
+          <output for="offset" class="float-right text-brand-700">2</output
+          ><input type="range" id="offset" min="0" max="15" value="2" /></label
+        ><audio id="player" class="w-full" controls loop></audio
+        ><button id="save" class="btn btn-primary">Download WAV</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/rhythm-wheel"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import { $, num, live, report } from "/tools/workbench.js";
+      import { audioOutput, rate } from "/tools/audio-export.js";
+
+      const output = audioOutput("rhythm");
+      live(() => {
+        const n = num("steps"),
+          step = (rate * 15) / num("tempo");
+        for (const id of ["kick", "bell", "offset"]) {
+          $(id).max = n - (id === "offset" ? 1 : 0);
+          document.querySelector("output[for=" + id + "]").value = $(id).value;
+        }
+        const samples = new Float32Array(Math.round(n * step));
+        const ctx = $("view").getContext("2d");
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, 960, 480);
+        const patterns = [];
+        for (const [track, id] of ["kick", "bell"].entries()) {
+          const hits = num(id),
+            offset = track ? num("offset") : 0;
+          let pattern = "";
+          for (let i = 0; i < n; i++) {
+            const hit = ((i + n - offset) * hits) % n < hits;
+            pattern += hit ? "×" : "·";
+            const angle = (i * 2 * Math.PI) / n,
+              r = track ? 128 : 202;
+            ctx.beginPath();
+            ctx.arc(
+              480 + r * Math.sin(angle),
+              240 - r * Math.cos(angle),
+              Math.min(21, (r * 2.6) / n),
+              0,
+              2 * Math.PI,
+            );
+            ctx.fillStyle = hit ? (track ? "#fbbf24" : "#38bdf8") : "#475569";
+            ctx.fill();
+            if (!hit) continue;
+            for (let j = 0; j < rate * 0.25; j++) {
+              const t = j / rate;
+              const tone = track
+                ? Math.sin(2 * Math.PI * 990 * t)
+                : Math.sin(
+                    2 * Math.PI * (65 * t + 2 * (1 - Math.exp(-60 * t))),
+                  );
+              samples[(Math.round(i * step) + j) % samples.length] +=
+                (track ? 0.2 : 0.55) * tone * Math.exp(-t * (track ? 45 : 25));
+            }
+          }
+          patterns.push((track ? "Bell " : "Drum ") + pattern);
+        }
+        output(samples);
+        report(patterns.join(" / "));
+      });
+    </script>
+  </body>
+</html>

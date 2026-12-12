@@ -44,18 +44,16 @@
     </main>
 
     <script type="module">
-      import * as mpjs from 'https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.26.0/micropython.mjs';
-
       const runButton = document.getElementById('runButton');
       const clearButton = document.getElementById('clearButton');
       const consoleEl = document.getElementById('console');
       const codeInput = document.getElementById('codeInput');
 
-      const keepInputFocused = () => requestAnimationFrame(() => {
+      const keepInputFocused = () => {
         codeInput.focus({ preventScroll: true });
         const end = codeInput.value.length;
         codeInput.setSelectionRange(end, end);
-      });
+      };
 
       [runButton, clearButton].forEach((btn) => {
         btn.addEventListener('pointerdown', (event) => event.preventDefault());
@@ -75,74 +73,6 @@
       };
 
       let mp;
-      let activeCapture = null;
-
-      const forwardOutput = (kind, text) => {
-        if (!text) return;
-        if (activeCapture) activeCapture[kind] += text;
-        text.split(/\r?\n/).forEach((line, index, arr) => {
-          if (line === '' && index === arr.length - 1) return;
-          appendLine(line);
-        });
-      };
-
-      const runWithCapture = async (source) => {
-        const src = source.endsWith('\n') ? source : `${source}\n`;
-        activeCapture = { stdout: '', stderr: '' };
-        let error;
-        try {
-          await mp.runPythonAsync(src);
-        } catch (err) {
-          error = err;
-        }
-        const result = activeCapture;
-        activeCapture = null;
-        if (error && typeof error === 'object') {
-          error.stdout = result.stdout;
-          error.stderr = result.stderr;
-        }
-        if (error) throw error;
-        return result;
-      };
-
-      const expressionKeywords = [
-        'for',
-        'while',
-        'if',
-        'elif',
-        'else',
-        'try',
-        'except',
-        'finally',
-        'with',
-        'def',
-        'class',
-        'import',
-        'from',
-        'global',
-        'nonlocal',
-        'assert',
-        'pass',
-        'break',
-        'continue',
-        'return',
-        'raise',
-        'lambda',
-        'match',
-        'case',
-      ];
-
-      const getTrailingExpression = (source) => {
-        const lines = source.split(/\r?\n/).filter((line) => line.trim() !== '');
-        if (!lines.length) return null;
-        const candidate = lines[lines.length - 1].trim();
-        if (!candidate || candidate.endsWith(':')) return null;
-        if (expressionKeywords.some((kw) => candidate === kw || candidate.startsWith(`${kw} `))) return null;
-        if (/^print\s*\(/.test(candidate)) return null;
-        if (/[^=!<>]=[^=]/.test(candidate)) return null;
-        return candidate;
-      };
-
       const setReady = () => {
         runButton.disabled = false;
         runButton.textContent = 'Run snippet';
@@ -154,16 +84,40 @@
       };
 
       try {
+        const mpjs = await import('https://cdn.jsdelivr.net/npm/@micropython/micropython-webassembly-pyscript@1.26.0/micropython.mjs');
         mp = await mpjs.loadMicroPython({
           linebuffer: true,
-          stdout: (text) => forwardOutput('stdout', text),
-          stderr: (text) => forwardOutput('stderr', text),
+          stdout: appendLine,
+          stderr: appendLine,
         });
+        // Compile before executing so a side effect is never replayed.
+        await mp.runPythonAsync(`
+def __run_snippet(source):
+    try:
+        code = compile(source, "<repl>", "single")
+    except SyntaxError:
+        # Multiple statements. Display a final top-level expression if possible.
+        code = compile(source, "<repl>", "exec")
+        before, _, last = source.rstrip().rpartition("\\n")
+        if before and last and not last[0].isspace():
+            try:
+                prefix = compile(before + "\\n", "<repl>", "exec")
+                expr = compile(last, "<repl>", "eval")
+            except SyntaxError:
+                pass
+            else:
+                exec(prefix, globals())
+                value = eval(expr, globals())
+                if value is not None:
+                    print(repr(value))
+                return
+    exec(code, globals())
+`);
         setReady();
       } catch (error) {
         runButton.disabled = true;
         appendLine(String(error?.message || error));
-        throw error;
+        runButton.textContent = 'Load failed';
       }
 
       const runSnippet = async () => {
@@ -172,14 +126,8 @@
         const snippet = codeInput.value;
         appendPrompt(snippet);
         try {
-          await runWithCapture(snippet);
-          const expr = getTrailingExpression(snippet);
-          if (expr) {
-            await runWithCapture(`__repl_value__ = (${expr})\nprint(repr(__repl_value__))\ndel __repl_value__`);
-          }
+          await mp.runPythonAsync(`__run_snippet(${JSON.stringify(snippet + '\n')})`);
         } catch (err) {
-          if (err?.stdout) appendLine(err.stdout.trimEnd());
-          if (err?.stderr) appendLine(err.stderr.trimEnd());
           appendLine(String(err?.message || err));
         } finally {
           setReady();
