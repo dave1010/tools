@@ -59,7 +59,7 @@
         </div>
 
         <div class="flex flex-wrap gap-3">
-          <button id="convert-btn" class="btn btn-primary">Convert PDF</button>
+          <button id="convert-btn" disabled class="btn btn-primary">Convert PDF</button>
           <button id="copy-btn" class="btn btn-secondary" disabled>Copy output</button>
           <button id="download-btn" class="btn btn-secondary" disabled>Download</button>
           <span id="status" class="text-sm text-gray-600" role="status"></span>
@@ -93,8 +93,7 @@
       </footer>
     </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.js" onerror="alert('Failed to load: ' + this.src)"></script>
-    <script>
+    <script type="module">
       const pdfInput = document.getElementById("pdf-input");
       const convertBtn = document.getElementById("convert-btn");
       const copyBtn = document.getElementById("copy-btn");
@@ -104,7 +103,17 @@
       const formatOptions = document.getElementById("format-options");
       const splitSelect = document.getElementById("split-pages");
 
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.js";
+      const pdfBase = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/";
+      let pdfjsLib;
+      convertBtn.disabled = true;
+      try {
+        pdfjsLib = await import(pdfBase + "pdf.min.mjs");
+        pdfjsLib.GlobalWorkerOptions.workerSrc = pdfBase + "pdf.worker.min.mjs";
+        convertBtn.disabled = false;
+      } catch (error) {
+        statusText.textContent = "Could not load PDF.js. Check your connection and reload.";
+        console.error(error);
+      }
 
       let lastResult = null;
       let lastFilename = "document";
@@ -148,26 +157,21 @@
       };
 
       const buildOutput = (pages, format, separation) => {
-        if (!pages.length) return "";
-
-        if (format === "text") {
-          if (separation === "none") {
-            return pages.join("\n\n").trim();
-          }
-          const divider = separation === "divider" ? "\n\n---\n\n" : "\n\n";
-          return pages.join(divider).trim();
+        if (separation === "heading") {
+          return pages.map((content, index) =>
+            (format === "markdown" ? "## " : "") + `Page ${index + 1}\n\n${content}`
+          ).join("\n\n").trim();
         }
-
-        const headingPages = pages.map((content, index) => {
-          if (separation === "none") return content;
-          if (separation === "divider") {
-            return `${content}\n\n---`;
-          }
-          return `## Page ${index + 1}\n\n${content}`;
-        });
-
-        return headingPages.join("\n\n").trim();
+        return pages.join(separation === "divider" ? "\n\n---\n\n" : "\n\n").trim();
       };
+
+      const resetOutput = () => {
+        lastResult = null;
+        output.value = "";
+        setButtonsState(false);
+        setStatus("");
+      };
+      pdfInput.addEventListener("change", resetOutput);
 
       const convertPdf = async () => {
         const file = pdfInput.files?.[0];
@@ -177,20 +181,26 @@
         }
 
         lastFilename = file.name.replace(/\.pdf$/i, "") || "document";
+        resetOutput();
         setStatus("Reading PDF…");
-        setButtonsState(false);
-        output.value = "";
 
         const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const task = pdfjsLib.getDocument({ data: arrayBuffer });
         const pageContents = [];
-
-        for (let i = 1; i <= pdf.numPages; i += 1) {
-          setStatus(`Processing page ${i} of ${pdf.numPages}…`);
-          const page = await pdf.getPage(i);
-          const textContent = await page.getTextContent();
-          const pageText = extractTextFromPage(textContent.items);
-          pageContents.push(pageText.trim());
+        try {
+          const pdf = await task.promise;
+          for (let i = 1; i <= pdf.numPages; i += 1) {
+            setStatus(`Processing page ${i} of ${pdf.numPages}…`);
+            const page = await pdf.getPage(i);
+            const textContent = await page.getTextContent();
+            pageContents.push(extractTextFromPage(textContent.items).trim());
+          }
+        } finally {
+          await task.destroy();
+        }
+        if (!pageContents.some(Boolean)) {
+          setStatus("No embedded text found. Scanned pages may need OCR.");
+          return;
         }
 
         lastResult = pageContents;
@@ -199,7 +209,7 @@
         const finalOutput = buildOutput(lastResult, format, separation);
         output.value = finalOutput;
         setButtonsState(Boolean(finalOutput));
-        setStatus(`Converted ${pdf.numPages} page${pdf.numPages > 1 ? "s" : ""}.`);
+        setStatus(`Converted ${pageContents.length} page${pageContents.length > 1 ? "s" : ""}.`);
       };
 
       const updateOutputFormat = () => {
@@ -237,7 +247,7 @@
       };
 
       convertBtn.addEventListener("click", () => {
-        convertBtn.disabled = true;
+        pdfInput.disabled = convertBtn.disabled = true;
         convertPdf()
           .catch((error) => {
             console.error(error);
@@ -245,7 +255,7 @@
             setStatus("Conversion failed.");
           })
           .finally(() => {
-            convertBtn.disabled = false;
+            pdfInput.disabled = convertBtn.disabled = false;
           });
       });
 

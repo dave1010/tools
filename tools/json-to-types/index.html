@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JSON to TypeScript · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Infer TypeScript types from sample JSON"
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">JSON to TypeScript</h1>
+        <p class="text-gray-600">Infer TypeScript types from sample JSON</p>
+      </header>
+      <section class="card space-y-4">
+        <label
+          >Sample JSON<textarea spellcheck="false" rows="6" id="source">
+[
+  {"id": 1, "tags": ["blue"], "active": true},
+  {"id": 2, "tags": [], "active": null, "note": "new"}
+]</textarea>
+        </label>
+        <pre id="result"></pre>
+        <button id="copy" class="btn btn-primary">Copy type</button
+        ><button id="save" class="btn btn-primary">Download .ts</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/json-to-types"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import { $, live, report, download } from "/tools/workbench.js";
+      function infer(values, depth = 0) {
+        if (depth > 40) throw Error("Nesting exceeds 40 levels.");
+        const types = new Set(),
+          objects = [],
+          items = [];
+        let array = false;
+        for (const v of values) {
+          if (Array.isArray(v)) {
+            array = true;
+            for (const x of v) items.push(x);
+          } else if (v === null) types.add("null");
+          else if (typeof v === "object") objects.push(v);
+          else types.add(typeof v);
+        }
+        if (array) types.add("Array<" + infer(items, depth + 1) + ">");
+        if (objects.length) {
+          const fields = new Map();
+          for (const obj of objects)
+            for (const [key, value] of Object.entries(obj)) {
+              if (!fields.has(key)) fields.set(key, []);
+              fields.get(key).push(value);
+            }
+          const indent = "  ".repeat(depth);
+          const lines = Array.from(
+            fields,
+            ([key, list]) =>
+              indent +
+              "  " +
+              JSON.stringify(key) +
+              (list.length < objects.length ? "?" : "") +
+              ": " +
+              infer(list, depth + 1) +
+              ";",
+          );
+          types.add(
+            lines.length
+              ? "{\n" + lines.join("\n") + "\n" + indent + "}"
+              : "Record<string, never>",
+          );
+        }
+        return [...types].join(" | ") || "unknown";
+      }
+      live(() => {
+        $("result").textContent = "";
+        report("");
+        try {
+          if ($("source").value.length > 500000)
+            throw Error("Use a smaller sample.");
+          $("result").textContent =
+            "export type Root = " +
+            infer([JSON.parse($("source").value)]) +
+            ";";
+        } catch (e) {
+          report(e.message);
+        }
+        $("copy").disabled = $("save").disabled = !$("result").textContent;
+      });
+      $("copy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText($("result").textContent);
+          report("Copied");
+        } catch {
+          report("Select the type and copy manually.");
+        }
+      };
+      $("save").onclick = () =>
+        download(new Blob([$("result").textContent]), "types.ts");
+    </script>
+  </body>
+</html>
