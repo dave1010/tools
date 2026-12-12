@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Physics of Everything · tools.dave.engineer</title>
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/physics-of-everything/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="/" aria-label="Back to tools" class="badge"
+          ><svg
+            viewBox="0 0 40 40"
+            width="38"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <ellipse
+              cx="20"
+              cy="20"
+              rx="18"
+              ry="7"
+              transform="rotate(45 20 20)"
+            />
+            <ellipse
+              cx="20"
+              cy="20"
+              rx="18"
+              ry="7"
+              transform="rotate(-45 20 20)"
+            />
+            <circle cx="20" cy="20" r="3" fill="currentColor" /></svg
+        ></a>
+        <h1>The Physics of Everything</h1>
+        <div class="actions">
+          <button id="undo" title="Undo (Ctrl + Z)">Undo</button>
+          <button id="redo">Redo</button>
+          <button id="save">Save</button>
+          <button id="open">Open</button>
+          <input id="file" type="file" accept=".json" hidden />
+          <button id="png">PNG</button>
+        </div>
+      </header>
+      <div class="layout">
+        <section>
+          <div class="row controls">
+            <select id="scene" aria-label="Scene"></select>
+            <button id="reset">Restart</button>
+            <button id="clear">Clear</button>
+            <button id="pause" class="main">Pause</button>
+            <button id="step">Step</button>
+            <select id="speed" aria-label="Playback speed">
+              <option value="0.25">¼×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+            </select>
+          </div>
+          <div id="stage">
+            <canvas
+              id="canvas"
+              width="896"
+              height="544"
+              aria-label="Draw materials in the pixel physics world"
+            ></canvas>
+          </div>
+          <div class="quest">
+            <div>
+              <h2 id="goal"></h2>
+              <p id="tip"></p>
+            </div>
+            <div id="counter">
+              <span id="count"></span><progress id="progress"></progress>
+            </div>
+            <button id="next">Next →</button>
+          </div>
+          <p id="status" role="status">
+            Drag to paint. Shift-drag or right-click to erase. Space pauses.
+          </p>
+        </section>
+        <aside>
+          <div class="row">
+            <h2>Brush</h2>
+            <output id="size"></output
+            ><input
+              id="radius"
+              aria-label="Brush radius"
+              type="range"
+              min="0"
+              max="12"
+              value="3"
+            />
+          </div>
+          <div id="palette"></div>
+          <p id="info"></p>
+          <div class="row gravity">
+            <h2>Gravity</h2>
+            <button aria-label="Right">→</button
+            ><button aria-label="Down">↓</button
+            ><button aria-label="Left">←</button
+            ><button aria-label="Up">↑</button>
+          </div>
+          <label
+            ><input id="overwrite" type="checkbox" /> Replace existing
+            material</label
+          >
+        </aside>
+      </div>
+      <footer>
+        <a href="/">← Back to tools.dave.engineer</a
+        ><span>Cellular sandbox · illustrative physics</span
+        ><a
+          href="https://github.com/dave1010/tools/tree/main/tools/physics-of-everything"
+          >About</a
+        >
+      </footer>
+    </main>
+    <script type="module" src="/tools/physics-of-everything/app.js"></script>
+  </body>
+</html>
