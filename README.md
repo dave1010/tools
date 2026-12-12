@@ -28,6 +28,8 @@ Tools live in the [`./tools`](./tools) directory.
 ### Calculators & Planners
 
 - [2D Size Comparator](https://tools.dave.engineer/tools/area-size-comparator) — Visualize and compare rectangular dimensions with overlays.
+- [Critical Path Planner](https://tools.dave.engineer/tools/critical-path) — Find schedule bottlenecks and spare time
+- [Cut List Planner](https://tools.dave.engineer/tools/cut-list) — Pack lengths into stock and estimate waste
 - [Lux to ANSI Throw Converter](https://tools.dave.engineer/tools/lux-to-ansi-throw) — Estimate projector throw from lux readings
 - [Peukert Battery Runtime Estimator](https://tools.dave.engineer/tools/battery-peukert-runtime) — Estimate runtime using Peukert's law
 - [Running Pace Planner](https://tools.dave.engineer/tools/running-pace-planner) — Plan running pace, splits, and finish time
@@ -38,11 +40,13 @@ Tools live in the [`./tools`](./tools) directory.
 ### Data & File Conversion
 
 - [Basic QR Code Generator](https://tools.dave.engineer/tools/basic-qr-code) — Generate QR codes from text
+- [Contact Sheet Maker](https://tools.dave.engineer/tools/contact-sheet) — Arrange photos into a labelled PNG
 - [CSV ⇄ Markdown Table Converter](https://tools.dave.engineer/tools/csv-markdown-table) — Convert tables between CSV and Markdown
 - [JSON Dedupe & Simplify](https://tools.dave.engineer/tools/json-simplifier) — Shrink JSON for docs and prompt examples.
 - [Morse Code to Text](https://tools.dave.engineer/tools/morse-code-to-text) — Tap or hold to transcribe Morse code into plain text
 - [OpenSCAD to STL](https://tools.dave.engineer/tools/openscad-to-stl) — Compile OpenSCAD designs into STL files.
 - [QR Code Reader](https://tools.dave.engineer/tools/qr-code-reader) — Upload QR code image and extract text/URL
+- [Sound Sweep Designer](https://tools.dave.engineer/tools/sound-sweep) — Synthesise custom sound effects as WAV
 
 ### Developer Tools
 
@@ -53,17 +57,22 @@ Tools live in the [`./tools`](./tools) directory.
 - [GitHub Device Login](https://tools.dave.engineer/tools/github-device-login) — Start the GitHub device flow and store the resulting access token locally.
 - [GitHub File to Scratch Pad](https://tools.dave.engineer/tools/github-file-to-scratchpad) — Import GitHub files into Scratch Pad
 - [JSON Formatter](https://tools.dave.engineer/tools/json-formatter) — Format and validate JSON data
+- [JSON to TypeScript](https://tools.dave.engineer/tools/json-to-types) — Infer TypeScript types from sample JSON
 - [Regex Playground](https://tools.dave.engineer/tools/regex-playground) — Experiment with regular expressions and sample strings
+- [Unicode Lens](https://tools.dave.engineer/tools/unicode-lens) — Expose hidden characters and UTF-8 bytes
 
 ### Learning & Education
 
 - [Decay Lab](https://tools.dave.engineer/tools/decay-lab) — Visualize exponential decay and half-life
+- [Rhythm Wheel](https://tools.dave.engineer/tools/rhythm-wheel) — Build and export interlocking Euclidean rhythms
 - [Times Tables Trainer](https://tools.dave.engineer/tools/times-tables-trainer) — Practice multiplication with spaced repetition
 
 ### Mapping & Visualization
 
 - [3D Game of Life](https://tools.dave.engineer/tools/3d-game-of-life) — Explore animated voxel life simulation
 - [Color Name Lab](https://tools.dave.engineer/tools/color-name-lab) — Generate fresh names for colors
+- [Curve Loom](https://tools.dave.engineer/tools/curve-loom) — Design intricate looping patterns as SVG
+- [Duotone Studio](https://tools.dave.engineer/tools/duotone) — Remap photo tones with two colours
 - [Fractal Playground](https://tools.dave.engineer/tools/fractal-playground) — Interactive Mandelbrot and Julia explorer
 - [GBFS Explorer](https://tools.dave.engineer/tools/gbfs-explorer) — Browse shared mobility feeds on an interactive map
 - [Map Explorer](https://tools.dave.engineer/tools/map-explorer) — Full screen map with geolocation button
@@ -71,6 +80,7 @@ Tools live in the [`./tools`](./tools) directory.
 - [Multi Timezone Visualizer](https://tools.dave.engineer/tools/multi-timezone-visualizer) — Compare global time windows at center.
 - [Pendulum Studio](https://tools.dave.engineer/tools/pendulum-visualizer) — Interactive single, double, and triple pendulum playground.
 - [Perspective Grid Designer](https://tools.dave.engineer/tools/perspective-grid-designer) — Interactive vanishing-point grid generator
+- [Pixel Compare](https://tools.dave.engineer/tools/pixel-compare) — Reveal visual changes between two images
 - [Venn Diagram Creator](https://tools.dave.engineer/tools/venn-diagram-creator) — Build customizable Venn diagrams with adjustable overlaps and styling.
 
 ### Measurement & Sensors
