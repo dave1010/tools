@@ -1,0 +1,370 @@
+import { wheel, radius, tau, radial, distance, bearing } from "./mechanics.js";
+
+const steel = ["#c1d7ee", "#769cc2", "#335473"];
+const brass = ["#ffe2a3", "#f4b85b", "#a96114"];
+const blue = ["#8edcff", "#439ee7", "#1a5b98"];
+const ink = "#101d2f";
+const paper = "#cde4fa";
+const focus = "#79f3da";
+function point(c, p) {
+  c.lineTo(p.x, p.y);
+}
+function finish(c, fill, stroke, w) {
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill("evenodd");
+  }
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.lineWidth = w;
+    c.stroke();
+  }
+}
+function ring(c, x, y, r) {
+  c.moveTo(x + r, y);
+  c.arc(x, y, r, 0, tau);
+}
+function disc(c, x, y, r, fill, stroke, w = 1) {
+  c.beginPath();
+  ring(c, x, y, r);
+  finish(c, fill, stroke, w);
+}
+function line(c, p, q, color, width = 1) {
+  c.beginPath();
+  c.moveTo(p.x, p.y);
+  point(c, q);
+  finish(c, null, color, width);
+}
+function gradient(c, r, [a, b, d]) {
+  const g = c.createLinearGradient(-r * 0.3, -r, r * 0.3, r);
+  g.addColorStop(0, a);
+  g.addColorStop(0.6, b);
+  g.addColorStop(1, d);
+  return g;
+}
+function bolt(c, p, size = 1, color = steel) {
+  c.save();
+  c.translate(p.x, p.y);
+  c.scale(size, size);
+  disc(c, 0, 0, 10, ink, "#fff7", 1.2);
+  disc(c, 0, 0, 7, gradient(c, 7, color));
+  disc(c, 0, 0, 3, "#1a3450");
+  c.restore();
+}
+function gear(c, p, active) {
+  c.save();
+  c.translate(p.x, p.y);
+  const r = radius(p);
+  const colors = p.motor ? brass : p.id % 2 === 0 ? steel : blue;
+  const gear = p.kind === "gear";
+  const outer = r + (gear ? 4 : 0);
+  // Colour gradients stay fixed to the light as the body turns.
+  const grad = gradient(c, r, colors);
+  const teeth = () => {
+    c.beginPath();
+    const d = tau / p.teeth;
+    for (let i = 0; i < p.teeth; i++) {
+      const theta = p.angle + d * i;
+      for (const [offset, height] of [
+        [-0.5, -5],
+        [-0.34, -5],
+        [-0.16, 4],
+        [0.16, 4],
+        [0.34, -5],
+      ]) {
+        const t = theta + offset * d;
+        c.lineTo((r + height) * Math.cos(t), (r + height) * Math.sin(t));
+      }
+    }
+    c.closePath();
+  };
+  if (gear) teeth();
+  else {
+    c.beginPath();
+    ring(c, 0, 0, r);
+  }
+  if (r >= 48) {
+    // Arced windows give the spokes a constant width near the hub.
+    const spokes = r > 94 ? 6 : 5;
+    for (let i = 0; i < spokes; i++) {
+      const phi = p.angle + (i * tau) / spokes;
+      const da = tau / spokes;
+      const rr = r - 17,
+        ri = Math.max(20, r * 0.34);
+      const inner = 6 / ri,
+        edge = 6 / rr;
+      c.moveTo(rr * Math.cos(phi + edge), rr * Math.sin(phi + edge));
+      c.arc(0, 0, rr, phi + edge, phi + da - edge);
+      c.arc(0, 0, ri, phi + da - inner, phi + inner, true);
+      c.closePath();
+    }
+  }
+  c.shadowColor = "#030b18a8";
+  c.shadowBlur = 8;
+  c.shadowOffsetY = 5;
+  finish(c, grad, null);
+  c.shadowColor = "transparent";
+  finish(c, null, colors[0], 1);
+  disc(c, 0, 0, r - 10, null, "#091d3b66", 1);
+  disc(c, 0, 0, r - 12, null, "#ffffff73", 0.8);
+  if (r > 55) disc(c, 0, 0, r * 0.28, null, "#16334c66", 1.5);
+  c.rotate(p.angle);
+  if (!gear) disc(c, 0, 0, r - 3, null, ink, 1.7);
+  const dot = r - (gear ? 10 : 7);
+  disc(c, dot, 0, 3.7, ink, "#fff8");
+  if (r >= 36) {
+    const rr = Math.max(12, r * 0.21);
+    disc(c, 0, 0, rr, colors[2], colors[0], 1.2);
+    for (let i = 0; i < 4 && rr >= 18; i++) {
+      const q = radial({ x: 0, y: 0 }, (tau * i) / 4, rr - 3);
+      disc(c, q.x, q.y, 1.6, colors[0]);
+    }
+  }
+  bolt(c, { x: 0, y: 0 }, Math.min(1.4, r / 43));
+  c.restore();
+  if (active) {
+    c.save();
+    c.setLineDash([5, 5]);
+    disc(c, p.x, p.y, outer + 9, null, focus, 1.6);
+    c.restore();
+  }
+}
+function belt(c, a, b, width, selected) {
+  const phi = bearing(a, b);
+  const spread = Math.acos(
+    Math.max(-1, Math.min(1, (radius(a) - radius(b)) / (distance(a, b) || 1))),
+  );
+  const t = phi - spread,
+    u = phi + spread;
+  c.beginPath();
+  c.arc(a.x, a.y, radius(a), u, t + tau);
+  c.arc(b.x, b.y, radius(b), t, u);
+  c.closePath();
+  c.strokeStyle = ink;
+  c.lineWidth = 10;
+  c.stroke();
+  c.strokeStyle = selected ? focus : "#7d98b0";
+  c.lineWidth = 7;
+  c.stroke();
+  c.setLineDash([3, 8]);
+  c.lineDashOffset = -a.angle * radius(a);
+  c.strokeStyle = "#172d48";
+  c.lineWidth = 5;
+  c.stroke();
+  c.setLineDash([]);
+  c.lineDashOffset = 0;
+}
+function bar(c, u, v, active) {
+  c.save();
+  c.translate(u.x, u.y);
+  c.rotate(bearing(u, v));
+  const len = distance(u, v);
+  const beam = (width, col) =>
+    line(c, { x: 0, y: 0 }, { x: len, y: 0 }, col, width);
+  beam(27, ink);
+  beam(24, active ? focus : gradient(c, 12, steel));
+  if (len > 70) line(c, { x: 22, y: 0 }, { x: len - 22, y: 0 }, "#314c6b", 6);
+  c.restore();
+}
+function coil(c, u, v, active) {
+  c.save();
+  c.translate(u.x, u.y);
+  c.rotate(bearing(u, v));
+  const len = distance(u, v);
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(len * 0.1, 0);
+  for (let i = 0; i < 26; i++)
+    c.lineTo(len * (0.1 + (0.8 * (i + 0.5)) / 26), i % 2 === 0 ? 14 : -14);
+  c.lineTo(len * 0.9, 0);
+  c.lineTo(len, 0);
+  finish(c, null, ink, 8);
+  finish(c, null, active ? focus : "#ffcb70", 4);
+  c.restore();
+}
+function carriage(c, p, active) {
+  c.save();
+  c.translate(p.x, p.y);
+  if (p.vertical) c.rotate(Math.PI / 2);
+  c.beginPath();
+  c.roundRect(-34, -28, 68, 56, 6);
+  finish(
+    c,
+    gradient(c, 28, active ? [focus, "#48ad9e", "#236056"] : steel),
+    ink,
+    3,
+  );
+  for (const x of [-24, 24]) line(c, { x, y: -21 }, { x, y: 21 }, "#274560", 4);
+  c.restore();
+}
+function rail(c, p) {
+  c.save();
+  c.translate(p.x, p.y);
+  if (p.vertical) c.rotate(Math.PI / 2);
+  for (const s of [-1, 1]) {
+    for (const [width, color] of [
+      [14, ink],
+      [10, "#415873"],
+      [3, "#8da2bd"],
+    ]) {
+      line(c, { x: -155, y: s * 34 }, { x: 155, y: s * 34 }, color, width);
+    }
+    for (let x = -144; x <= 144; x += 36) disc(c, x, s * 34, 2.6, "#172a40");
+  }
+  c.restore();
+}
+
+export function render(
+  c,
+  {
+    view,
+    model,
+    sim,
+    selected,
+    trace,
+    labels,
+    history,
+    hover,
+    pending,
+    measurement,
+    tool,
+    drag,
+    rails,
+  },
+) {
+  const { z, x: cx, y: cy, w, h, dpr } = view;
+  const screen = (p) => ({
+    x: (p.x - cx) * z + w / 2,
+    y: (p.y - cy) * z + h / 2,
+  });
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = ink;
+  c.fillRect(0, 0, w, h);
+  const grid = 25 * z * (z < 0.38 ? 4 : z > 2.4 ? 0.5 : 1);
+  const zero = screen({ x: 0, y: 0 });
+  for (let col = -Math.floor(zero.x / grid); zero.x + col * grid < w; col++) {
+    for (let row = -Math.floor(zero.y / grid); zero.y + row * grid < h; row++) {
+      const major = !(col % 4 || row % 4);
+      c.fillStyle = major ? "#425a76" : "#293e58";
+      c.fillRect(
+        zero.x + col * grid,
+        zero.y + row * grid,
+        major ? 2 : 1.4,
+        major ? 2 : 1.4,
+      );
+    }
+  }
+  c.save();
+  c.translate(zero.x, zero.y);
+  c.scale(z, z);
+  c.lineCap = c.lineJoin = "round";
+  const parts = model.parts;
+  for (const p of parts) if (p.kind === "slider") rail(c, rails.get(p.id) || p);
+  for (const p of parts) if (wheel(p)) gear(c, p, selected === p);
+  for (const p of parts)
+    if (p.kind === "belt")
+      belt(c, sim.byId.get(p.a.id), sim.byId.get(p.b.id), z, p === selected);
+  for (const p of parts)
+    if (p.kind === "slider") carriage(c, p, selected === p);
+  for (const p of parts)
+    if (p.a && p.kind !== "belt") {
+      const a = sim.anchor(p.a),
+        b = sim.anchor(p.b);
+      if (p.kind === "bar") bar(c, a, b, selected === p);
+      else coil(c, a, b, selected === p);
+      bolt(c, a);
+      bolt(c, b);
+    }
+  for (const p of parts) {
+    if (p.kind === "pin") {
+      c.beginPath();
+      c.moveTo(p.x, p.y - 8);
+      c.lineTo(p.x - 22, p.y + 22);
+      c.lineTo(p.x + 22, p.y + 22);
+      c.closePath();
+      finish(c, "#637c9a", paper, 1);
+      line(
+        c,
+        { x: p.x - 26, y: p.y + 22 },
+        { x: p.x + 26, y: p.y + 22 },
+        paper,
+        3,
+      );
+    }
+    if (p.kind === "mass") disc(c, p.x, p.y, 13, "#f7b767", ink, 2);
+    if (!p.a && !wheel(p)) {
+      bolt(c, p);
+      if (p === selected) disc(c, p.x, p.y, 18, null, focus, 2 / z);
+    }
+  }
+  if (trace && selected && history.length) {
+    const pts = history.slice(-150);
+    c.beginPath();
+    for (const row of pts) c.lineTo(row[1], row[2]);
+    finish(c, null, focus, 1.9 / z);
+    disc(c, pts.at(-1)[1], pts.at(-1)[2], 3 / z, focus);
+  }
+  if (drag?.snap) {
+    const p = drag.part;
+    disc(c, p.x, p.y, radius(p), null, focus, 2 / z);
+  }
+  if (hover && ["bar", "spring", "belt"].includes(tool)) {
+    const dest = hover.anchor ? sim.anchor(hover.anchor) : hover;
+    if (pending) line(c, sim.anchor(pending), dest, focus, 2 / z);
+    disc(c, dest.x, dest.y, 7 / z, "#79f3da44", focus, 2 / z);
+  }
+  c.restore();
+  function tag(x, y, text, col = paper) {
+    c.font = "600 11px ui-monospace,monospace";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    const width = c.measureText(text).width + 16;
+    x = Math.min(w - width / 2 - 4, Math.max(width / 2 + 4, x));
+    c.beginPath();
+    c.roundRect(x - width / 2, y - 11, width, 22, 5);
+    finish(c, "#0b1829f2", col + "66", 1);
+    c.fillStyle = col;
+    c.fillText(text, x, y + 1);
+  }
+  if (labels)
+    for (const p of parts) {
+      if (!wheel(p)) continue;
+      const s = screen(p);
+      if (s.x < 0 || s.x > w || s.y < 0 || s.y > h) continue;
+      const speed = sim.drives.get(p).rpm;
+      const label =
+        (p.motor ? "M · " : "") +
+        (p.kind === "gear" ? p.teeth + "T" : 2 * radius(p) + " mm") +
+        (w >= 610 ? " · " + Number(speed.toFixed(1)) + " rpm" : "");
+      const offset = radius(p) * z + 25;
+      const y =
+        s.y > h * 0.55 && s.y + offset < h - 50 ? s.y + offset : s.y - offset;
+      tag(
+        s.x,
+        Math.max(24, y),
+        label,
+        p.motor ? "#ffcd75" : p === selected ? focus : paper,
+      );
+    }
+  if (measurement) {
+    const [a, b] = measurement;
+    const p = screen(a),
+      q = screen(b);
+    line(c, p, q, focus, 2);
+    disc(c, p.x, p.y, 4, focus);
+    disc(c, q.x, q.y, 4, focus);
+    tag(
+      (p.x + q.x) / 2,
+      (p.y + q.y) / 2 - 18,
+      distance(a, b).toFixed(1) + " mm",
+      focus,
+    );
+  }
+  if (!parts.length) {
+    c.font = "600 16px system-ui";
+    c.textBaseline = "middle";
+    c.textAlign = "center";
+    c.fillStyle = paper;
+    c.fillText("Choose a part and place it here", w / 2, h * 0.41);
+  }
+}

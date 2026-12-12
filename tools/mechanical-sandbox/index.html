@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mechanical Sandbox · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Build gear trains, belt drives and linkages in an interactive mechanical sandbox."
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/mechanical-sandbox/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1><span id="mark"></span> Mechanical Sandbox</h1>
+      <select aria-label="Load an example" id="example">
+        <option value="press">Crank press</option>
+        <option value="belt">Belt transmission</option>
+        <option value="rocker">Four-bar rocker</option>
+        <option value="spring">Spring suspension</option>
+        <option value="pendulum">Double pendulum</option>
+        <option value="empty">Blank workbench</option>
+      </select>
+      <nav>
+        <button id="undo" title="Undo (Ctrl Z)">Undo</button
+        ><button id="redo" title="Redo (Ctrl Shift Z)">Redo</button>
+      </nav>
+      <div class="actions">
+        <button id="open">Open</button>
+        <input type="file" hidden id="input" accept=".json,application/json" />
+        <button id="save" title="Save project as JSON (Ctrl S)">Save</button>
+        <button class="btn btn-primary" id="png">Export PNG</button>
+      </div>
+    </header>
+    <main>
+      <div class="workspace">
+        <div id="tools" role="group" aria-label="Build tools"></div>
+        <section class="stage">
+          <canvas
+            tabindex="0"
+            aria-label="Interactive mechanism. Choose a tool, then click the workbench to add a part. Drag empty space to pan."
+            id="board"
+          ></canvas>
+          <div class="hud">
+            <span id="time"></span> <span id="scale"></span>
+          </div>
+          <div class="zoom">
+            <button id="minus" aria-label="Zoom out">−</button
+            ><button id="fit" title="Fit to view (F)">Fit</button
+            ><button id="plus" aria-label="Zoom in">+</button>
+          </div>
+          <div id="alert" role="status"></div>
+          <p id="hint"></p>
+        </section>
+        <div class="transport">
+          <button id="run" class="btn btn-primary" title="Run or pause (Space)">
+            Run
+          </button>
+          <button id="step" title="Advance one frame (.)">Step</button>
+          <button id="reset" title="Return to design pose (R)">Reset</button>
+          <select id="speed" aria-label="Playback speed">
+            <option value=".1">0.1×</option>
+            <option value=".25">0.25×</option>
+            <option value=".5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+          <label><input id="trace" type="checkbox" checked /> Trace</label>
+          <label><input id="labels" type="checkbox" checked /> Labels</label>
+        </div>
+      </div>
+      <aside>
+        <section>
+          <div class="heading">
+            <h2 id="title">Inspector</h2>
+            <button id="remove" title="Delete selected part (Delete)">
+              Delete
+            </button>
+          </div>
+          <div id="editor"></div>
+        </section>
+        <section>
+          <div class="heading">
+            <h3>Measurements</h3>
+            <button id="csv" title="Last 60 seconds for this part">
+              Save CSV
+            </button>
+          </div>
+          <dl id="readout"></dl>
+          <canvas
+            id="plot"
+            width="520"
+            height="128"
+            aria-label="Measurement over time"
+          ></canvas>
+          <div class="caption">
+            <span id="metric"></span><span>Last 5 s</span>
+          </div>
+        </section>
+        <section>
+          <h3>Environment</h3>
+          <div class="fields">
+            <label
+              >Gravity (m/s²)<input
+                type="number"
+                id="gravity"
+                step="0.01"
+                min="-30"
+                max="30"
+            /></label>
+            <label
+              >Damping (1/s)<input
+                type="number"
+                id="drag"
+                min="0"
+                max="10"
+                step="0.025"
+            /></label>
+          </div>
+        </section>
+        <footer>
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/mechanical-sandbox"
+            >About</a
+          >
+        </footer>
+      </aside>
+    </main>
+    <script type="module" src="/tools/mechanical-sandbox/app.js"></script>
+  </body>
+</html>

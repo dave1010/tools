@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Solar Shadow Simulator · tools.dave.engineer</title>
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/solar-shadow/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1><span>☀</span> Solar Shadow Simulator</h1>
+      <nav>
+        <button id="undo" title="Undo (Ctrl Z)">↶</button
+        ><button id="redo" title="Redo (Ctrl Shift Z)">↷</button>
+        <button id="save">Save</button><button id="open">Open</button
+        ><input hidden id="file" type="file" accept=".json" />
+        <button id="png" class="accent">Export PNG</button>
+      </nav>
+    </header>
+    <main>
+      <section>
+        <div id="scene">
+          <canvas
+            id="view"
+            aria-label="Shadow scene. Drag to pan, drag objects to move, click open ground to place probe."
+          ></canvas>
+          <div id="modes">
+            <button data-mode="sun" class="active">Shadows</button
+            ><button data-mode="day">Day</button
+            ><button data-mode="year">Year</button>
+          </div>
+          <div id="zoom">
+            <button id="plus" title="Zoom in">+</button
+            ><button id="minus" title="Zoom out">−</button
+            ><button id="fit" title="Reset view">⌂</button>
+          </div>
+          <div id="legend" hidden>
+            <b>Sun on ground</b>
+            <div></div>
+            <span id="hours"></span>
+          </div>
+          <div id="orbit">
+            <label
+              >Orbit <input id="yaw" type="range" min="-180" max="180" /></label
+            ><label
+              >Tilt <input id="pitch" type="range" min="18" max="90"
+            /></label>
+          </div>
+        </div>
+        <div id="timeline">
+          <div class="row">
+            <button id="play" class="accent" aria-label="Play or pause day">
+              ▶
+            </button>
+            <output id="clock"></output><small>UTC</small
+            ><input
+              type="date"
+              id="date"
+              aria-label="Simulation date"
+              min="1900-01-01"
+              max="2100-12-31"
+            /><span id="angles"></span>
+          </div>
+          <p id="suntrack">
+            Amber shows daylight · Teal shows direct sun at the probe
+          </p>
+          <div id="track">
+            <canvas id="chart"></canvas
+            ><input
+              id="time"
+              type="range"
+              min="0"
+              max="1439"
+              aria-label="UTC time"
+            />
+          </div>
+          <div id="ticks">
+            <span>00</span><span>06</span><span>12</span><span>18</span
+            ><span>24</span>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <div>
+          <div class="row">
+            <h2>Site</h2>
+            <button id="demo">Reset demo</button>
+          </div>
+          <form id="search" class="row">
+            <input
+              id="address"
+              required
+              maxlength="200"
+              aria-label="Address or coordinates"
+              placeholder="Address or lat, lon"
+            /><button class="accent">Find</button>
+          </form>
+          <div id="matches"></div>
+          <b id="location"></b>
+          <p id="metadata"></p>
+          <p role="status" id="status"></p>
+        </div>
+        <div>
+          <h2>Build &amp; edit</h2>
+          <div class="row" id="tools">
+            <button data-add="block">+ Block</button
+            ><button data-add="tree">+ Tree</button
+            ><button data-add="fence">+ Fence</button>
+          </div>
+          <p>Drag objects to move. Click empty ground to move the sun probe.</p>
+          <select id="object" aria-label="Edit object"></select>
+          <div id="editor" hidden>
+            <div class="row">
+              <label
+                >Height (m)<input
+                  id="height"
+                  type="number"
+                  min="0.2"
+                  step="any"
+                  max="900" /></label
+              ><label id="widthLabel"
+                >Width (m)<input
+                  id="width"
+                  type="number"
+                  min="0.2"
+                  max="100"
+                  step="any" /></label
+              ><label id="depthLabel"
+                >Depth (m)<input
+                  id="depth"
+                  type="number"
+                  min="0.2"
+                  max="100"
+                  step="any"
+              /></label>
+            </div>
+            <div class="row">
+              <label
+                >Turn
+                <input type="range" min="-180" max="180" id="turn" /></label
+              ><button id="roof">Probe roof</button
+              ><button id="remove">Delete</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h2>
+            <span class="marker"></span> <span id="surface">Ground</span> probe
+          </h2>
+          <p id="probe"></p>
+          <div class="stats">
+            <div><strong id="daily">…</strong>sun on date</div>
+            <div><strong id="annual">…</strong>annual sun</div>
+          </div>
+          <label
+            >Panel area (m²)
+            <input id="area" type="number" min="0.1" max="10000" step="any"
+          /></label>
+          <p id="yield"></p>
+          <button id="csv" disabled>Export sunlight CSV</button>
+          <p>
+            Illustrative direct light on a horizontal panel, 20% efficiency, no
+            clouds.
+          </p>
+        </div>
+        <footer>
+          <a href="/">← All tools</a> ·
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/solar-shadow"
+            >About &amp; shortcuts</a
+          ><br />
+          <a href="https://openfreemap.org">OpenFreeMap</a> ·
+          <a href="https://openmaptiles.org">OpenMapTiles</a> ·
+          <a href="https://www.openstreetmap.org/copyright"
+            >© OpenStreetMap contributors</a
+          >
+          ·
+          <a
+            href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+            >Elevation © Mapzen, via AWS Open Data</a
+          >
+        </footer>
+      </aside>
+    </main>
+    <script type="module" src="/tools/solar-shadow/app.js"></script>
+  </body>
+</html>
