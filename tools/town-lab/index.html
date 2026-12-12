@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Town Lab · City Simulator</title>
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/town-lab/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#ffb85d" />
+          <path
+            fill="#153a3b"
+            d="M5 25V14h6v11zm8 0V6h6v19zm8 0V10l6 5v10z"
+          /></svg
+        >Town Lab
+      </h1>
+      <form id="search">
+        <input
+          aria-label="Search town or coordinates"
+          placeholder="Your town or lat, lon"
+          id="query"
+          required
+        /><button>Find</button>
+        <div id="results"></div>
+      </form>
+      <button id="bournemouth">Bournemouth + m1</button>
+      <div class="group">
+        <button id="demo">Demo</button><button id="undo" disabled>Undo</button
+        ><button id="save">Save</button><button id="open">Open</button
+        ><input type="file" hidden id="file" accept=".json" />
+      </div>
+    </header>
+    <main>
+      <section id="build">
+        <h2>Plan</h2>
+        <div id="tools"></div>
+        <small id="price"></small>
+      </section>
+      <section id="stage">
+        <div class="row">
+          <h2 id="name"></h2>
+          <select id="layer" aria-label="Map layer">
+            <option>Land use</option>
+            <option>Traffic</option>
+            <option>Happiness</option>
+            <option>Bus access</option>
+          </select>
+        </div>
+        <div id="world">
+          <canvas
+            id="map"
+            width="1024"
+            height="1024"
+            aria-label="Town planning map"
+          ></canvas>
+          <div id="compass">▲<br />N</div>
+          <div id="scale">500 m</div>
+        </div>
+        <p id="detail"></p>
+        <div id="clock">
+          <strong id="day"></strong><button id="play">Pause</button
+          ><button id="step">+1 day</button
+          ><select aria-label="Speed" id="speed">
+            <option value="1">1×</option>
+            <option value="3">3×</option>
+            <option value="10">10×</option></select
+          ><button id="png">PNG</button>
+        </div>
+      </section>
+      <aside>
+        <section>
+          <h2>Town report <span id="goal"></span></h2>
+          <div id="report"></div>
+          <canvas
+            id="chart"
+            width="600"
+            height="76"
+            aria-label="Population history"
+          ></canvas>
+          <p id="baseline"></p>
+          <p id="advice"></p>
+        </section>
+        <section>
+          <h2>Daily budget</h2>
+          <div id="budget"></div>
+          <label
+            >Local tax <output id="taxValue"></output
+            ><input id="tax" type="range" min="3" max="22"
+          /></label>
+          <label
+            >Bus headway <output id="intervalValue"></output
+            ><input id="interval" type="range" min="5" max="60" step="5"
+          /></label>
+        </section>
+        <section>
+          <h2>Morebus <span>Dorset &amp; beyond</span></h2>
+          <select id="line" aria-label="Morebus route">
+            <option>Choose a line</option>
+          </select>
+          <div class="group">
+            <button id="routes">Get lines</button><button id="add">Apply</button
+            ><button id="refresh">Refresh</button
+            ><button id="remove">Clear</button>
+          </div>
+          <p id="bus"></p>
+        </section>
+        <p role="status" id="status"></p>
+        <footer>
+          <a href="/">← Back to tools.dave.engineer</a> ·
+          <a href="https://github.com/dave1010/tools/tree/main/tools/town-lab"
+            >About</a
+          ><br />
+          <a href="https://openfreemap.org">OpenFreeMap</a> ·
+          <a href="https://openmaptiles.org">OpenMapTiles</a> ·
+          <a href="https://www.openstreetmap.org/copyright"
+            >© OpenStreetMap contributors</a
+          >
+          · <a href="https://morebus.arcticapi.com/network">Morebus</a>
+        </footer>
+      </aside>
+    </main>
+    <script type="module" src="/tools/town-lab/app.js"></script>
+  </body>
+</html>

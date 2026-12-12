@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Electronics Workbench · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Draw circuits, simulate voltages and currents and probe signals on a two-channel oscilloscope."
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/electronics-workbench/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#205ad2" />
+          <path
+            d="M4 17h5l4-10 5 18 4-12 2 4h4"
+            stroke="white"
+            fill="none"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Electronics Workbench
+      </h1>
+      <select id="examples" aria-label="Example circuit"></select>
+      <div class="group">
+        <button id="undo">Undo</button><button id="redo">Redo</button>
+      </div>
+      <div class="group files">
+        <input id="file" type="file" hidden accept=".json,application/json" />
+        <button id="open">Open</button>
+        <button id="save">Save</button>
+        <button id="export">SVG</button>
+      </div>
+    </header>
+    <main>
+      <div class="board">
+        <div id="palette" aria-label="Components"></div>
+        <div class="bar">
+          <div class="group" id="modes">
+            <button data-mode="wire">Draw</button>
+            <button data-mode="a">Probe A</button>
+            <button data-mode="b">Probe B</button>
+          </div>
+          <div class="group">
+            <button id="smaller" aria-label="Zoom out">−</button>
+            <button id="fit">Fit</button>
+            <button id="larger" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <svg
+          id="scene"
+          tabindex="0"
+          aria-label="Circuit schematic. Click two terminals to connect them."
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <pattern
+              id="dots"
+              width="20"
+              height="20"
+              patternUnits="userSpaceOnUse"
+            >
+              <circle cx="0" cy="0" r="1.5" fill="#bed0e1" />
+            </pattern>
+          </defs>
+          <rect
+            id="grid"
+            x="-20000"
+            y="-20000"
+            width="40000"
+            height="40000"
+            fill="url(#dots)"
+          />
+          <g id="drawing"></g>
+        </svg>
+        <div class="status">
+          <span id="hint" role="status"></span
+          ><button id="cancel">Cancel</button>
+        </div>
+      </div>
+      <aside>
+        <section class="panel">
+          <div class="bar">
+            <h2 id="title">Inspector</h2>
+            <div class="group">
+              <button id="rotate">Rotate</button
+              ><button id="remove">Delete</button>
+            </div>
+          </div>
+          <div id="fields"></div>
+          <div id="meters"></div>
+        </section>
+        <section class="scope">
+          <div class="bar">
+            <h2>Oscilloscope</h2>
+            <button id="csv">Save CSV</button>
+          </div>
+          <div id="channels">
+            <label
+              ><strong>A</strong
+              ><select id="a" aria-label="Channel A"></select
+            ></label>
+            <label
+              ><strong>B</strong
+              ><select id="b" aria-label="Channel B"></select
+            ></label>
+          </div>
+          <canvas
+            id="plot"
+            aria-label="Oscilloscope with time cursor"
+            width="800"
+            height="360"
+          ></canvas>
+          <div id="readings"></div>
+          <input
+            type="range"
+            min="0"
+            max="1200"
+            id="cursor"
+            value="260"
+            aria-label="Time cursor"
+          />
+          <div class="bar">
+            <label
+              >Window
+              <select id="duration" aria-label="Time window"></select
+            ></label>
+            <label><input type="checkbox" id="digital" /> Logic</label>
+            <button id="listen">Listen B</button>
+          </div>
+          <p id="warning"></p>
+        </section>
+        <section class="tips">
+          <h3 id="lesson"></h3>
+          <p id="tip"></p>
+        </section>
+        <footer>
+          <a href="/">← Back to tools.dave.engineer</a
+          ><a
+            href="https://github.com/dave1010/tools/tree/main/tools/electronics-workbench"
+            >About</a
+          >
+        </footer>
+      </aside>
+    </main>
+    <script type="module" src="/tools/electronics-workbench/app.js"></script>
+  </body>
+</html>

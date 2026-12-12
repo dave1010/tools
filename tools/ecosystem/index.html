@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design Your Own Ecosystem · tools.dave.engineer</title>
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/ecosystem/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg
+          aria-hidden="true"
+          width="36"
+          height="36"
+          viewBox="0 0 36 36"
+          fill="none"
+        >
+          <circle cx="18" cy="18" r="17" fill="#d3ef8c" />
+          <path d="M8 26l8-13 8 13H8Zm8 0 7-10 6 10Z" fill="#174238" />
+          <circle cx="23" cy="10" r="3" fill="#174238" />
+        </svg>
+        Design Your Own Ecosystem
+      </h1>
+      <div class="row">
+        <button id="save">Save</button><button id="open">Open</button
+        ><input type="file" id="file" accept=".json" hidden /><button id="csv">
+          Export CSV
+        </button>
+      </div>
+    </header>
+    <main>
+      <section>
+        <div class="bar row">
+          <select id="scenario" aria-label="Scenario"></select
+          ><button id="reset" title="Restart scenario">↺ Reset</button>
+          <div class="row controls">
+            <button id="play" class="dark">Ⅱ Pause</button
+            ><button id="step" title="Advance one day">+1 day</button
+            ><select id="speed" aria-label="Simulation speed">
+              <option value="1">1×</option>
+              <option value="3">3×</option>
+              <option value="10">10×</option>
+              <option value="30">30×</option>
+            </select>
+          </div>
+        </div>
+        <div id="land">
+          <canvas
+            id="map"
+            width="1056"
+            height="624"
+            aria-label="Animated habitat. Use the controls to change the terrain or inspect an animal."
+          ></canvas>
+          <div class="overlay" id="date"></div>
+          <div class="overlay" id="weather"></div>
+        </div>
+        <div class="row" id="paint">
+          <button data-brush="-1" class="dark">Inspect</button>
+          <button data-brush="1">Grass</button>
+          <button data-brush="2">Forest</button>
+          <button data-brush="0">Water</button>
+          <button data-brush="3">Clear</button>
+          <button data-brush="4">Release</button>
+          <span id="hint">Pick an animal to see its traits</span>
+        </div>
+        <div class="panel">
+          <div class="row">
+            <h2>Population history</h2>
+            <label id="rewindLabel"
+              >Rewind
+              <input
+                type="range"
+                id="rewind"
+                value="0"
+                min="0"
+                max="0"
+                disabled /></label
+            ><button id="resume">Latest</button>
+          </div>
+          <div id="key" class="row"></div>
+          <canvas id="chart" aria-label="Population trends"></canvas>
+          <div class="row" id="dates"></div>
+          <p id="historyInfo">
+            Drag the rewind slider to explore earlier days. Resume there to
+            start a new timeline.
+          </p>
+        </div>
+      </section>
+      <aside>
+        <div class="panel">
+          <div class="row">
+            <h2>Food web</h2>
+            <button id="add" class="green">+ Species</button>
+          </div>
+          <div id="species"></div>
+          <div id="vitals"></div>
+          <p id="message" role="status"></p>
+        </div>
+        <div class="panel">
+          <div class="row tabs">
+            <button data-tab="traits" class="dark">Species</button
+            ><button data-tab="inspect">Individual</button
+            ><button data-tab="climate">Climate</button>
+          </div>
+          <div id="traits">
+            <div class="row">
+              <input
+                id="name"
+                aria-label="Species name"
+                maxlength="20"
+              /><select id="diet" aria-label="Diet">
+                <option value="0">Grazer</option>
+                <option value="1">Predator</option>
+              </select>
+            </div>
+            <div id="sliders"></div>
+            <div class="row">
+              <label
+                >Group size
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  step="1"
+                  value="10"
+                  id="count" /></label
+              ><button class="green" id="spawn">Release</button>
+            </div>
+            <p>
+              Trait changes apply to new arrivals. Offspring inherit their
+              parent's traits with mutations.
+            </p>
+            <h3>Living population · mean traits</h3>
+            <p id="mean"></p>
+          </div>
+          <div id="inspect" hidden>
+            <select id="animals" aria-label="Choose an individual"></select>
+            <div id="detail"></div>
+          </div>
+          <div id="climate" hidden>
+            <div id="climateSliders"></div>
+            <h3>Events</h3>
+            <div class="row">
+              <button data-event="drought">Drought</button
+              ><button data-event="freeze">Ice age</button
+              ><button data-event="fire">Wildfire</button>
+            </div>
+            <p>
+              Drought stops rainfall for 35 days. Ice age sets the temperature
+              offset to −15°C. Wildfire depletes plants and animal energy in a
+              random area.
+            </p>
+          </div>
+        </div>
+        <footer>
+          <a href="/">← All tools</a
+          ><a href="https://github.com/dave1010/tools/tree/main/tools/ecosystem"
+            >About &amp; shortcuts</a
+          >
+        </footer>
+      </aside>
+    </main>
+    <script type="module" src="/tools/ecosystem/app.js"></script>
+  </body>
+</html>
