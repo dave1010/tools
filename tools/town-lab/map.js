@@ -8,19 +8,32 @@ async function request(url) {
 }
 const json = async (url) => (await request(url)).json();
 export async function places(query) {
-  const numbers = query.split(",").map(Number);
+  const numbers = query.split(",").map((v) => (v.trim() ? Number(v) : NaN));
   if (numbers.length === 2 && numbers.every(Number.isFinite))
     return [[query, ...numbers]];
-  const result = await json(
-    "https://photon.komoot.io/api/?limit=5&q=" + encodeURIComponent(query),
-  );
-  return result.features.map(({ properties: p, geometry: g }) => [
-    [...new Set([p.name, p.city, p.state, p.country].filter(Boolean))].join(
-      ", ",
-    ),
-    g.coordinates[1],
-    g.coordinates[0],
-  ]);
+  try {
+    const result = await json(
+      "https://photon.komoot.io/api/?limit=5&q=" + encodeURIComponent(query),
+    );
+    return result.features.map(({ properties: p, geometry: g }) => [
+      [...new Set([p.name, p.city, p.state, p.country].filter(Boolean))].join(
+        ", ",
+      ),
+      g.coordinates[1],
+      g.coordinates[0],
+    ]);
+  } catch {
+    // Some Photon responses omit CORS headers on hosted previews.
+    const { results = [] } = await json(
+      "https://geocoding-api.open-meteo.com/v1/search?count=5&name=" +
+        encodeURIComponent(query),
+    );
+    return results.map((p) => [
+      [...new Set([p.name, p.admin1, p.country].filter(Boolean))].join(", "),
+      p.latitude,
+      p.longitude,
+    ]);
+  }
 }
 export function projection(lat, lon) {
   const n = 8192,

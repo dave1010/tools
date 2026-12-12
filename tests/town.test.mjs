@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { empty, edit, survey, advance, demo } from "../tools/town-lab/model.js";
-import { projection } from "../tools/town-lab/map.js";
+import { places, projection } from "../tools/town-lab/map.js";
 function commuter() {
   const m = empty("Commute");
   Object.assign(m.cells[0], { zone: "home", people: 60 });
@@ -42,4 +42,33 @@ test("Morebus and map geometry share a north-up 100 metre grid", () => {
   const { point } = projection(50.72, -1.877);
   assert.deepEqual(point([-1.877, 50.72]), [16, 16]);
   assert.ok(Math.abs(point([-1.877, 50.7208983])[1] - 15) < 0.001);
+});
+
+test("Town search falls back when Photon fails and coordinates stay local", async (t) => {
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    requests.push(new URL(url).hostname);
+    if (requests.length === 1) throw new TypeError("Failed to fetch");
+    return Response.json({
+      results: [
+        {
+          name: "Poole",
+          admin1: "England",
+          country: "United Kingdom",
+          latitude: 50.71429,
+          longitude: -1.98458,
+        },
+      ],
+    });
+  });
+  assert.deepEqual(await places("Poole"), [
+    ["Poole, England, United Kingdom", 50.71429, -1.98458],
+  ]);
+  assert.deepEqual(await places("50.72, -1.88"), [
+    ["50.72, -1.88", 50.72, -1.88],
+  ]);
+  assert.deepEqual(requests, [
+    "photon.komoot.io",
+    "geocoding-api.open-meteo.com",
+  ]);
 });
