@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sound Sweep Designer · tools.dave.engineer</title>
+    <meta name="description" content="Synthesise custom sound effects as WAV" />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Sound Sweep Designer</h1>
+        <p class="text-gray-600">Synthesise custom sound effects as WAV</p>
+      </header>
+      <section class="card space-y-4">
+        <canvas
+          id="view"
+          width="960"
+          height="480"
+          class="w-full rounded-xl"
+        ></canvas>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label
+            >Start (Hz)
+            <output for="start" class="float-right text-brand-700">880</output
+            ><input
+              type="range"
+              id="start"
+              min="50"
+              max="2000"
+              value="880" /></label
+          ><label
+            >End (Hz)
+            <output for="end" class="float-right text-brand-700">220</output
+            ><input
+              type="range"
+              id="end"
+              min="50"
+              max="2000"
+              value="220" /></label
+          ><label
+            >Length (ms)
+            <output for="duration" class="float-right text-brand-700"
+              >450</output
+            ><input
+              type="range"
+              id="duration"
+              min="50"
+              max="2000"
+              value="450" /></label
+          ><label
+            >Decay
+            <output for="decay" class="float-right text-brand-700">3</output
+            ><input type="range" id="decay" min="1" max="10" value="3"
+          /></label>
+        </div>
+        <label
+          >Wave<select id="wave">
+            <option>Sine</option>
+            <option>Triangle</option>
+            <option>Square</option>
+          </select></label
+        ><audio id="player" class="w-full" controls></audio
+        ><button id="save" class="btn btn-primary">Download WAV</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/sound-sweep"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import { $, num, live, report } from "/tools/workbench.js";
+      import { audioOutput, rate } from "/tools/audio-export.js";
+
+      const output = audioOutput("sweep");
+      live(() => {
+        const start = num("start"),
+          end = num("end"),
+          wave = $("wave").value,
+          decay = num("decay");
+        const samples = new Float32Array(
+          Math.round((rate * num("duration")) / 1000),
+        );
+        let phase = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const t = i / samples.length;
+          const sine = Math.sin(phase);
+          const value =
+            wave === "Sine"
+              ? sine
+              : wave === "Square"
+                ? Math.sign(sine)
+                : (Math.asin(sine) * 2) / Math.PI;
+          samples[i] =
+            value * 0.45 * Math.min(1, i / 100) * Math.pow(1 - t, decay);
+          phase += (2 * Math.PI * (start + (end - start) * t)) / rate;
+        }
+        output(samples);
+        const view = $("view"),
+          ctx = view.getContext("2d");
+        view.height = 260;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, 960, 260);
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let i = 0; i < 882; i++)
+          ctx.lineTo((i * 960) / 881, 130 - 240 * samples[i]);
+        ctx.stroke();
+        report("First 20 ms · 44.1 kHz mono");
+      });
+    </script>
+  </body>
+</html>
