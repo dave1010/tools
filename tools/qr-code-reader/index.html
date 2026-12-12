@@ -126,6 +126,7 @@
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d");
 
+      let generation = 0;
       let currentStream = null;
       let animationFrameId = null;
       let lastDecodedFromCamera = "";
@@ -161,6 +162,7 @@
       };
 
       const stopCamera = (silent = false) => {
+        generation++;
         if (animationFrameId) {
           cancelAnimationFrame(animationFrameId);
           animationFrameId = null;
@@ -180,7 +182,7 @@
         updatePreview();
 
         if (startCameraButton) {
-          startCameraButton.disabled = false;
+          startCameraButton.disabled = !isCameraSupported;
         }
         if (stopCameraButton) {
           stopCameraButton.disabled = true;
@@ -196,9 +198,11 @@
           return;
         }
 
-        if (cameraPreview.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
-          canvas.width = cameraPreview.videoWidth;
-          canvas.height = cameraPreview.videoHeight;
+        if (cameraPreview.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          // Bound per-frame decoding cost on high-resolution phone cameras.
+          const scale = Math.min(1, 1024 / Math.max(cameraPreview.videoWidth, cameraPreview.videoHeight));
+          canvas.width = Math.round(cameraPreview.videoWidth * scale);
+          canvas.height = Math.round(cameraPreview.videoHeight * scale);
           context.drawImage(cameraPreview, 0, 0, canvas.width, canvas.height);
 
           try {
@@ -237,24 +241,9 @@
 
           cameraSelect.innerHTML = "";
 
-          if (videoDevices.length === 0) {
-            const option = document.createElement("option");
-            option.value = "";
-            option.textContent = "No cameras found";
-            cameraSelect.appendChild(option);
-            cameraSelect.disabled = true;
-            if (startCameraButton) {
-              startCameraButton.disabled = true;
-            }
-            if (stopCameraButton) {
-              stopCameraButton.disabled = true;
-            }
-            cameraSupportMessage.textContent = "No cameras detected. Connect a camera and try again.";
-            cameraSupportMessage.classList.remove("hidden");
-            return;
-          }
-
-          videoDevices.forEach((device, index) => {
+          // Some browsers hide cameras until getUserMedia grants permission.
+          cameraSelect.add(new Option("Automatic (prefer rear)", ""));
+          videoDevices.filter(device => device.deviceId).forEach((device, index) => {
             const option = document.createElement("option");
             option.value = device.deviceId;
             option.textContent = device.label || `Camera ${index + 1}`;
@@ -265,11 +254,7 @@
             cameraSelect.value = previousSelection;
           }
 
-          if (!cameraSelect.value && videoDevices[0]) {
-            cameraSelect.value = videoDevices[0].deviceId;
-          }
-
-          cameraSelect.disabled = false;
+          cameraSelect.disabled = !videoDevices.some(device => device.deviceId);
           if (startCameraButton && !currentStream) {
             startCameraButton.disabled = false;
           }
@@ -279,14 +264,10 @@
           cameraSelect.innerHTML = "";
           const option = document.createElement("option");
           option.value = "";
-          option.textContent = "Unable to access cameras";
+          option.textContent = "Default camera";
           cameraSelect.appendChild(option);
           cameraSelect.disabled = true;
-          if (startCameraButton) {
-            startCameraButton.disabled = true;
-          }
-          cameraSupportMessage.textContent = "Unable to access cameras. Check browser permissions and try again.";
-          cameraSupportMessage.classList.remove("hidden");
+          startCameraButton.disabled = Boolean(currentStream);
         }
       };
 
@@ -298,6 +279,8 @@
         }
 
         stopCamera(true);
+        const request = generation;
+        resetResult();
         setStatus("Requesting camera access…", "info");
         if (startCameraButton) {
           startCameraButton.disabled = true;
@@ -312,20 +295,30 @@
             ? { video: { deviceId: { exact: selectedDeviceId } } }
             : { video: { facingMode: "environment" } };
 
-          currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          if (request !== generation) {
+            stream.getTracks().forEach(track => track.stop());
+            return;
+          }
+          currentStream = stream;
+          stream.getVideoTracks()[0].onended = () => {
+            if (stream === currentStream) stopCamera();
+          };
           cameraPreview.srcObject = currentStream;
-          await cameraPreview.play().catch(() => {});
-
           updatePreview({ showVideo: true });
+          await cameraPreview.play();
+          if (request !== generation) return;
           if (stopCameraButton) {
             stopCameraButton.disabled = false;
           }
-          lastDecodedFromCamera = resultField.value;
+
           setStatus("Scanning for QR codes…", "info");
           cameraSupportMessage.classList.add("hidden");
           await loadCameraDevices();
+          if (request !== generation) return;
           animationFrameId = requestAnimationFrame(scanVideoFrame);
         } catch (error) {
+          if (request !== generation) return;
           console.error("Unable to start camera", error);
           stopCamera(true);
           setStatus("Unable to access the selected camera.", "error");
@@ -365,6 +358,7 @@
       };
 
       const decodeImage = (file) => {
+        stopCamera(true);
         if (!file || !file.type.startsWith("image/")) {
           setStatus("Please choose an image file containing a QR code.", "error");
           resetResult();
@@ -372,10 +366,11 @@
           return;
         }
 
-        stopCamera(true);
+        const request = generation;
         const url = URL.createObjectURL(file);
         const image = new Image();
         image.onload = () => {
+          if (request !== generation) return URL.revokeObjectURL(url);
           canvas.width = image.naturalWidth || image.width;
           canvas.height = image.naturalHeight || image.height;
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -404,6 +399,7 @@
 
         image.onerror = () => {
           URL.revokeObjectURL(url);
+          if (request !== generation) return;
           resetResult();
           updatePreview();
           setStatus("Unable to load the selected image.", "error");
@@ -466,6 +462,10 @@
         stopCameraButton.addEventListener("click", () => stopCamera(false));
       }
 
+      cameraSelect.addEventListener("change", () => {
+        if (currentStream) startCamera();
+      });
+      window.addEventListener("pagehide", () => stopCamera(true));
       initializeCameraSupport();
     </script>
   </body>

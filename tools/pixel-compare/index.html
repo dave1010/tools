@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pixel Compare · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Reveal visual changes between two images"
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+    <link rel="stylesheet" href="/tools/workbench.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Pixel Compare</h1>
+        <p class="text-gray-600">Reveal visual changes between two images</p>
+      </header>
+      <section class="card space-y-4">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label>Before<input type="file" accept="image/*" id="a" /></label
+          ><label>After<input type="file" accept="image/*" id="b" /></label>
+        </div>
+        <canvas
+          id="view"
+          width="960"
+          height="480"
+          class="w-full rounded-xl"
+        ></canvas>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label
+            >Wipe position (%)
+            <output for="split" class="float-right text-brand-700">50</output
+            ><input
+              type="range"
+              id="split"
+              min="0"
+              max="100"
+              value="50" /></label
+          ><label
+            >Difference threshold
+            <output for="threshold" class="float-right text-brand-700"
+              >12</output
+            ><input type="range" id="threshold" min="0" max="255" value="12"
+          /></label>
+        </div>
+        <select id="mode" aria-label="Display">
+          <option>Wipe</option>
+          <option>Difference</option></select
+        ><button id="save" class="btn btn-primary">Download PNG</button>
+        <p role="status" id="status" class="text-sm text-gray-600"></p>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a>
+          <a
+            href="https://github.com/dave1010/tools/tree/main/tools/pixel-compare"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module">
+      import {
+        $,
+        num,
+        live,
+        photo,
+        sample,
+        png,
+        report,
+      } from "/tools/workbench.js";
+      const images = [sample(), sample(80)],
+        view = $("view"),
+        ctx = view.getContext("2d", { willReadFrequently: true });
+      let diff, changes;
+      function prepare() {
+        view.width = Math.max(...images.map((i) => i.width));
+        view.height = Math.max(...images.map((i) => i.height));
+        const [a, b] = images.map((image) => {
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, view.width, view.height);
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, view.width, view.height).data;
+        });
+        diff = ctx.createImageData(view.width, view.height);
+        changes = new Uint8Array(a.length / 4);
+        for (let i = 0; i < a.length; i += 4)
+          changes[i / 4] = Math.max(
+            ...[0, 1, 2].map((c) => Math.abs(a[i + c] - b[i + c])),
+          );
+      }
+      function render() {
+        const threshold = num("threshold"),
+          highlight = $("mode").value === "Difference";
+        let count = 0;
+        for (let i = 0; i < changes.length; i++) {
+          const changed = changes[i] > threshold;
+          if (changed) count++;
+          if (highlight)
+            diff.data.set(
+              changed ? [255, 86, 105, 255] : [15, 23, 42, 255],
+              i * 4,
+            );
+        }
+        if (highlight) ctx.putImageData(diff, 0, 0);
+        else {
+          const x = Math.round((view.width * num("split")) / 100);
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, view.width, view.height);
+          ctx.drawImage(images[1], 0, 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, x, view.height);
+          ctx.clip();
+          ctx.fillRect(0, 0, x, view.height);
+          ctx.drawImage(images[0], 0, 0);
+          ctx.restore();
+          if (x > 0 && x < view.width) ctx.fillRect(x, 0, 2, view.height);
+        }
+        report(
+          count.toLocaleString() +
+            " pixels changed · " +
+            ((100 * count) / changes.length).toFixed(2) +
+            "% · " +
+            images.map((i) => i.width + "×" + i.height).join(" vs "),
+        );
+      }
+      for (const [index, id] of ["a", "b"].entries())
+        $(id).onchange = async () => {
+          const file = $(id).files[0];
+          if (!file) return;
+          try {
+            const next = await photo(file);
+            if (file !== $(id).files[0]) return;
+            images[index] = next;
+            prepare();
+            render();
+          } catch {
+            report("Could not read this image.");
+          }
+        };
+      prepare();
+      live(render);
+      png("comparison");
+    </script>
+  </body>
+</html>
