@@ -43,6 +43,7 @@ Tools live in the [`./tools`](./tools) directory.
 - [Contact Sheet Maker](https://tools.dave.engineer/tools/contact-sheet) — Arrange photos into a labelled PNG
 - [CSV ⇄ Markdown Table Converter](https://tools.dave.engineer/tools/csv-markdown-table) — Convert tables between CSV and Markdown
 - [FFmpeg Transcoder](https://tools.dave.engineer/tools/ffmpeg-transcoder) — Transcode local videos and extract audio
+- [Image & PDF OCR](https://tools.dave.engineer/tools/ocr) — Extract editable text from images and scans
 - [JSON Dedupe & Simplify](https://tools.dave.engineer/tools/json-simplifier) — Shrink JSON for docs and prompt examples.
 - [Morse Code to Text](https://tools.dave.engineer/tools/morse-code-to-text) — Tap or hold to transcribe Morse code into plain text
 - [OpenSCAD to STL](https://tools.dave.engineer/tools/openscad-to-stl) — Compile OpenSCAD designs into STL files.
