@@ -42,10 +42,12 @@ Tools live in the [`./tools`](./tools) directory.
 - [Basic QR Code Generator](https://tools.dave.engineer/tools/basic-qr-code) — Generate QR codes from text
 - [Contact Sheet Maker](https://tools.dave.engineer/tools/contact-sheet) — Arrange photos into a labelled PNG
 - [CSV ⇄ Markdown Table Converter](https://tools.dave.engineer/tools/csv-markdown-table) — Convert tables between CSV and Markdown
+- [FFmpeg Transcoder](https://tools.dave.engineer/tools/ffmpeg-transcoder) — Transcode local videos and extract audio
 - [JSON Dedupe & Simplify](https://tools.dave.engineer/tools/json-simplifier) — Shrink JSON for docs and prompt examples.
 - [Morse Code to Text](https://tools.dave.engineer/tools/morse-code-to-text) — Tap or hold to transcribe Morse code into plain text
 - [OpenSCAD to STL](https://tools.dave.engineer/tools/openscad-to-stl) — Compile OpenSCAD designs into STL files.
-- [QR Code Reader](https://tools.dave.engineer/tools/qr-code-reader) — Upload QR code image and extract text/URL
+- [PDF to Text/Markdown](https://tools.dave.engineer/tools/pdf-to-text-markdown) — Convert PDFs into text or Markdown.
+- [QR Code Reader](https://tools.dave.engineer/tools/qr-code-reader) — Scan QR codes from images or cameras
 - [Sound Sweep Designer](https://tools.dave.engineer/tools/sound-sweep) — Synthesise custom sound effects as WAV
 
 ### Developer Tools
@@ -58,6 +60,8 @@ Tools live in the [`./tools`](./tools) directory.
 - [GitHub File to Scratch Pad](https://tools.dave.engineer/tools/github-file-to-scratchpad) — Import GitHub files into Scratch Pad
 - [JSON Formatter](https://tools.dave.engineer/tools/json-formatter) — Format and validate JSON data
 - [JSON to TypeScript](https://tools.dave.engineer/tools/json-to-types) — Infer TypeScript types from sample JSON
+- [MicroPython Web REPL](https://tools.dave.engineer/tools/micropython-repl) — Try MicroPython snippets in-browser
+- [Pyodide Python Interpreter](https://tools.dave.engineer/tools/pyodide-interpreter) — Execute Python with Pyodide
 - [Regex Playground](https://tools.dave.engineer/tools/regex-playground) — Experiment with regular expressions and sample strings
 - [Unicode Lens](https://tools.dave.engineer/tools/unicode-lens) — Expose hidden characters and UTF-8 bytes
 
@@ -75,6 +79,7 @@ Tools live in the [`./tools`](./tools) directory.
 - [Duotone Studio](https://tools.dave.engineer/tools/duotone) — Remap photo tones with two colours
 - [Fractal Playground](https://tools.dave.engineer/tools/fractal-playground) — Interactive Mandelbrot and Julia explorer
 - [GBFS Explorer](https://tools.dave.engineer/tools/gbfs-explorer) — Browse shared mobility feeds on an interactive map
+- [Image Cropper & Resizer](https://tools.dave.engineer/tools/image-cropper-resizer) — Crop rotate resize images easily
 - [Map Explorer](https://tools.dave.engineer/tools/map-explorer) — Full screen map with geolocation button
 - [Map Overlay Aligner](https://tools.dave.engineer/tools/map-overlay-aligner) — Align custom map images with basemap
 - [Multi Timezone Visualizer](https://tools.dave.engineer/tools/multi-timezone-visualizer) — Compare global time windows at center.
