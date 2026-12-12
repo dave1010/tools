@@ -286,6 +286,184 @@ export function example(name) {
     link("bar", a, b);
     link("bar", b, c);
     selected = c.id;
+  } else if (name === "radial" || name === "boxer") {
+    const hub = add("pulley", 0, 0, 36, 40);
+    for (let i = 0; i < 4; i += name === "boxer" ? 2 : 1) {
+      const angle = (i * tau) / 4;
+      const pin = tip(hub, tau / 8 + (name === "boxer" ? angle : 0), 0.76);
+      // Intersect the piston axis with a 245 mm rod centred on the crank pin.
+      const along = pin.x * Math.cos(angle) + pin.y * Math.sin(angle);
+      const reach =
+        along + Math.sqrt(245 ** 2 - pin.x ** 2 - pin.y ** 2 + along ** 2);
+      const piston = add(
+        "slider",
+        reach * Math.cos(angle),
+        reach * Math.sin(angle),
+      );
+      piston.vertical = !!(i % 2);
+      link("bar", pin, piston);
+      selected = piston.id;
+    }
+  } else if (["inline", "wave", "resonance"].includes(name)) {
+    const count = { inline: 4, wave: 9, resonance: 5 }[name];
+    let previous;
+    for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * 140;
+      const crank = add(
+        "pulley",
+        x,
+        120,
+        22,
+        previous ? 0 : name === "resonance" ? 75 : 36,
+      );
+      if (previous) link("belt", previous, crank);
+      previous = crank;
+      const phase =
+        name === "wave"
+          ? (i * tau) / 8
+          : name === "inline" && (i === 1 || i === 2)
+            ? tau / 2
+            : 0;
+      const end = tip(crank, phase, name === "resonance" ? 0.24 : 0.85);
+      const piston = add(
+        "slider",
+        x,
+        end.y - Math.sqrt(260 ** 2 - (end.x - x) ** 2),
+      );
+      piston.vertical = true;
+      if (name === "resonance") {
+        drag = 1.3;
+        link("spring", end, piston).stiffness = [28, 43, 62, 85, 110][i];
+      } else link("bar", end, piston);
+      if (i === Math.floor(count / 2)) selected = piston.id;
+    }
+  } else if (name === "trammel") {
+    // The diameter endpoints move on perpendicular axes through the wheel centre.
+    const hub = add("pulley", 0, 0, 56, 18);
+    const pin = tip(hub, tau / 8, 0.85);
+    const a = add("slider", 2 * pin.x, 0),
+      b = add("slider", 0, 2 * pin.y);
+    b.vertical = true;
+    const pen = add("mass", a.x * 0.72, b.y * 0.28);
+    link("bar", pin, a);
+    link("bar", pin, b);
+    link("bar", a, pen);
+    link("bar", b, pen);
+    selected = pen.id;
+  } else if (name === "flower") {
+    add("gear", 0, 0, 40, 18);
+    for (let i = 0; i < 6; i++)
+      add(
+        "gear",
+        150 * Math.cos((i * tau) / 6),
+        150 * Math.sin((i * tau) / 6),
+        20,
+      );
+  } else if (name === "clock" || name === "ladder" || name === "hybrid") {
+    const sizes = {
+      clock: [16, 32, 20, 40, 24, 80],
+      ladder: [60, 42, 28, 18, 12],
+      hybrid: [24, 44, 20, 48],
+    }[name];
+    let previous;
+    for (const [i, size] of sizes.entries()) {
+      const belt = name === "ladder" || (name === "hybrid" && i === 2);
+      const x = previous
+        ? previous.x + radius(previous) + size * 2.5 + (belt ? 130 : 0)
+        : 0;
+      const next = add(
+        name === "ladder" ? "pulley" : "gear",
+        x,
+        0,
+        size,
+        previous ? 0 : 24,
+      );
+      if (previous && belt) link("belt", previous, next);
+      previous = next;
+      selected = next.id;
+    }
+  } else if (["butterfly", "knot", "beat"].includes(name)) {
+    const pen = add("mass", 0, 155);
+    const speeds = { butterfly: [30, -60], knot: [60, 40], beat: [42, 45] }[
+      name
+    ];
+    for (const [i, rpm] of speeds.entries()) {
+      const rotor = add("pulley", i ? 175 : -175, -90, 32, rpm);
+      link("bar", tip(rotor, -tau / 4, 0.88), pen);
+    }
+  } else if (name === "triple" || name === "circus") {
+    gravity = 9.81;
+    drag = 0.025;
+    let last =
+      name === "circus"
+        ? tip(add("pulley", 0, 0, 44, 68), 0, 0.86)
+        : add("pin", 0, 0);
+    for (let i = 0; i < (name === "triple" ? 3 : 1); i++) {
+      const next = add(
+        "mass",
+        last.x + (name === "triple" ? 112 : 180),
+        last.y + (i === 1 ? 40 : -74),
+      );
+      link("bar", last, next);
+      last = next;
+      selected = last.id;
+    }
+  } else if (name === "coupled" || name === "choir") {
+    gravity = 9.81;
+    drag = 0.01;
+    let previous;
+    const pair = name === "coupled";
+    for (let i = 0; i < (pair ? 2 : 11); i++) {
+      const x = i * (pair ? 340 : 88);
+      const length = pair ? 285 : 420 * (22 / (22 + i)) ** 2;
+      const angle = pair ? (i ? 0 : 0.6) : 0.24;
+      const bob = add(
+        "mass",
+        x + length * Math.sin(angle),
+        length * Math.cos(angle),
+      );
+      link("bar", add("pin", x, 0), bob);
+      if (pair && previous)
+        Object.assign(link("spring", previous, bob), {
+          length: 340,
+          stiffness: 6,
+        });
+      previous = bob;
+      selected = bob.id;
+    }
+  } else if (name === "bridge" || name === "pulse") {
+    const bridge = name === "bridge";
+    gravity = bridge ? 3 : 0;
+    drag = bridge ? 0.65 : 0.08;
+    let last = add("pin", 0, 0);
+    for (let i = 1; i <= 10; i++) {
+      const p = add(
+        i === 10 ? "pin" : bridge ? "mass" : "slider",
+        100 * i + (!bridge && i === 1 ? 45 : 0),
+        0,
+      );
+      if (i === 5) {
+        selected = p.id;
+        if (bridge) p.mass = 3;
+      }
+      Object.assign(link("spring", last, p), {
+        length: 100,
+        stiffness: bridge ? 600 : 100,
+      });
+      last = p;
+    }
+  } else if (name === "orbit") {
+    drag = 0.09;
+    const p = add("mass", -114, -80);
+    for (const [x, y, k] of [
+      [0, -260, 22],
+      [-260, 140, 32],
+      [260, 140, 50],
+    ])
+      Object.assign(link("spring", add("pin", x, y), p), {
+        length: 170,
+        stiffness: k,
+      });
   }
-  return { model: { parts, drag, gravity }, selected };
+  return { model: { parts, drag, gravity }, selected, example: name };
 }

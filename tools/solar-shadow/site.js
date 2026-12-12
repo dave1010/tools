@@ -1,3 +1,4 @@
+import { streets } from "./layers.js";
 import { rad } from "./sun.js";
 export function shape(type, w, d) {
   if (type === "tree")
@@ -37,6 +38,24 @@ export function demo() {
   return {
     name: "Garden study · Bristol",
     demo: true,
+    roads: [
+      {
+        name: "Orchard Lane",
+        points: [
+          [-40, 14],
+          [40, 14],
+        ],
+        width: 6,
+      },
+      {
+        name: "Garden Close",
+        points: [
+          [-40, -29],
+          [40, -29],
+        ],
+        width: 6,
+      },
+    ],
     lat: 51.45,
     lon: -2.59,
     dx: 0,
@@ -66,7 +85,8 @@ export async function buildings(lat, lon) {
     cx = (n * (1 + lon / 180)) / 2,
     cy = (n * (1 - Math.asinh(Math.tan(lat * rad)) / Math.PI)) / 2;
   const metres = (40075016.69 * Math.cos(lat * rad)) / n;
-  const items = [];
+  const items = [],
+    roads = [];
   async function tile(x, y) {
     const url = data.tiles[0]
       .replace("{z}", z)
@@ -76,8 +96,9 @@ export async function buildings(lat, lon) {
       throw Error("Unknown tile source");
     const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
     if (!r.ok) throw Error("Tile fetch failed");
-    const layer = new VectorTile(new Pbf(await r.arrayBuffer())).layers
-      .building;
+    const { layers } = new VectorTile(new Pbf(await r.arrayBuffer()));
+    roads.push(...streets(layers, x, y, cx, cy, metres));
+    const layer = layers.building;
     if (!layer) return;
     for (let i = 0; i < layer.length; i++) {
       const f = layer.feature(i),
@@ -128,7 +149,10 @@ export async function buildings(lat, lon) {
     )
       jobs.push(tile(x, y));
   await Promise.all(jobs);
-  return items
-    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
-    .slice(0, 180);
+  return {
+    roads: roads.slice(0, 3000),
+    items: items
+      .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
+      .slice(0, 180),
+  };
 }

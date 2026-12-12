@@ -1,3 +1,4 @@
+import { drawGround, roadLabels } from "./layers.js";
 import { sun, rad, outline, shadows, covered } from "./sun.js";
 const canvas = document.getElementById("view"),
   ctx = canvas.getContext("2d");
@@ -107,14 +108,15 @@ export function render(site, camera, selected, heat) {
       ctx.fillStyle = "#ffffff14";
       ctx.fillRect(i, -r, 2, r * 2);
     }
-    for (const y of [-29, 14]) {
-      ctx.fillStyle = "#e5dfd2";
-      ctx.fillRect(-r, y - 4, r * 2, 8);
-      ctx.fillStyle = "#9ba7a4";
-      ctx.fillRect(-r, y - 2.6, r * 2, 5.2);
-      ctx.fillStyle = "#ffffff99";
-      for (let x = -40; x < 40; x += 5) ctx.fillRect(x, y, 2, 0.12);
-    }
+    if (site.streets !== false)
+      for (const y of [-29, 14]) {
+        ctx.fillStyle = "#e5dfd2";
+        ctx.fillRect(-r, y - 4, r * 2, 8);
+        ctx.fillStyle = "#9ba7a4";
+        ctx.fillRect(-r, y - 2.6, r * 2, 5.2);
+        ctx.fillStyle = "#ffffff99";
+        for (let x = -40; x < 40; x += 5) ctx.fillRect(x, y, 2, 0.12);
+      }
     for (const { item } of shapes)
       if (item.type === "block") {
         ctx.fillStyle = "#f5e7ce";
@@ -127,6 +129,7 @@ export function render(site, camera, selected, heat) {
     ctx.drawImage(heat, -r, -r, r * 2, r * 2);
     ctx.scale(1, -1);
   }
+  drawGround(ctx, site, heat);
   ctx.lineWidth = 0.7 / scale;
   ctx.strokeStyle = "#304f5530";
   ctx.beginPath();
@@ -236,6 +239,7 @@ export function render(site, camera, selected, heat) {
     ctx.fillStyle = "#19284468";
     ctx.fillRect(0, 0, w, h);
   }
+  roadLabels(ctx, site, project);
   const z = site.items[site.roof]?.h || 0;
   const [px, py] = project(...site.probe, z);
   if (!heat) {

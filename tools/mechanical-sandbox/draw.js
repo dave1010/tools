@@ -326,6 +326,7 @@ export function render(
     c.fillStyle = col;
     c.fillText(text, x, y + 1);
   }
+  const tags = [];
   if (labels)
     for (const p of parts) {
       if (!wheel(p)) continue;
@@ -339,6 +340,16 @@ export function render(
       const offset = radius(p) * z + 25;
       const y =
         s.y > h * 0.55 && s.y + offset < h - 50 ? s.y + offset : s.y - offset;
+      const tx = Math.max(60, Math.min(w - 60, s.x));
+      if (
+        tags.some(
+          (t) =>
+            Math.abs(tx - t.x) < (w >= 610 ? 148 : 96) &&
+            Math.abs(y - t.y) < 25,
+        )
+      )
+        continue;
+      tags.push({ x: tx, y });
       tag(
         s.x,
         Math.max(24, y),

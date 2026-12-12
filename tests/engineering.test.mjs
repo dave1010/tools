@@ -1,4 +1,6 @@
 // Run with node --test tests/engineering.test.mjs (Node 22.12+).
+import { gallery } from "../tools/mechanical-sandbox/gallery.js";
+import { streets } from "../tools/solar-shadow/layers.js";
 import { traffic } from "../tools/repo-city/profile.js";
 import { sun, covered, roofPoint } from "../tools/solar-shadow/sun.js";
 import {
@@ -111,11 +113,12 @@ test("Changing gear size preserves meshing and changes the output speed", () => 
   near(updated.drives.get(out).rpm, (motor.rpm * motor.teeth) / 36);
 });
 
-test("Linkages preserve rod lengths over ten simulated seconds", () => {
-  for (const name of ["rocker", "pendulum", "press"]) {
-    const { model } = example(name);
+test("All gallery examples run and preserve rod lengths over ten simulated seconds", () => {
+  for (const [name] of Object.values(gallery).flat()) {
+    const { model, selected } = example(name);
     const sim = assemble(model);
-    assert.ok(sim.rods.length);
+    assert.ok(sim.byId.has(selected), name);
+    assert.deepEqual([...sim.warnings], [], name);
     for (let i = 0; i < 10 / dt; i++) {
       assert.ok(sim.step());
       for (const { link } of sim.rods) {
@@ -216,4 +219,36 @@ test("A rooftop probe clears its own building but can be shaded by a taller neig
   assert.equal(covered([block], point, s, 5), false);
   const neighbour = { p: block.p.map(([x, y]) => [x, y - 4]), h: 10 };
   assert.equal(covered([block, neighbour], point, s, 5), true);
+});
+
+test("Street segments cross the study boundary in metres with north positive", () => {
+  const layer = {
+    length: 1,
+    feature: () => ({
+      type: 2,
+      extent: 512,
+      properties: { class: "primary", name: "Main Road" },
+      loadGeometry: () => [
+        [
+          { x: 0, y: 230 },
+          { x: 512, y: 230 },
+        ],
+      ],
+    }),
+  };
+  const lines = streets(
+    { transportation: layer, transportation_name: layer },
+    1,
+    2,
+    1.5,
+    2.5,
+    512,
+  );
+  assert.equal(lines.length, 2);
+  assert.deepEqual(lines[0].points, [
+    [-256, 26],
+    [256, 26],
+  ]);
+  assert.equal(lines[1].name, "Main Road");
+  assert.equal(streets({ transportation: layer }, 1, 2, 1.5, 3, 512).length, 0);
 });
