@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Image &amp; PDF OCR · tools.dave.engineer</title>
+    <meta
+      name="description"
+      content="Extract editable text from photos, screenshots and scanned PDFs in your browser."
+    />
+    <link rel="stylesheet" href="/assets/tw.css" />
+  </head>
+  <body>
+    <main class="mx-auto max-w-3xl p-4 md:p-6 space-y-4 font-sans">
+      <header>
+        <h1 class="text-3xl font-bold tracking-tight">Image &amp; PDF OCR</h1>
+        <p class="text-gray-600">
+          Turn printed text into editable text. Files stay on your device.
+        </p>
+      </header>
+      <section class="card space-y-4">
+        <fieldset id="controls" class="space-y-4 min-w-0">
+          <div
+            id="drop"
+            class="relative rounded-xl border-2 border-dashed border-brand-200 bg-brand-50 p-4 text-center focus-within:ring-2 focus-within:ring-brand-500"
+          >
+            <input
+              id="file"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/bmp,application/pdf"
+              aria-label="Choose an image or PDF"
+            />
+            <div id="intro" class="py-4 space-y-2">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 48 48"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="mx-auto w-12 text-brand-600"
+              >
+                <path
+                  d="M5 15V6h10m18 0h10v9M5 33v9h10m18 0h10v-9M15 18h18M15 24h18M15 30h10"
+                />
+              </svg>
+              <p class="font-semibold text-brand-700">
+                Choose a file, drop it here or paste a screenshot
+              </p>
+              <p class="text-sm text-gray-600">PNG, JPEG, WebP, BMP or PDF</p>
+            </div>
+            <canvas
+              id="preview"
+              hidden
+              class="mx-auto max-h-56 max-w-full rounded shadow-sm"
+              aria-label="Document preview"
+            ></canvas>
+            <p id="filename" class="truncate text-sm text-brand-700"></p>
+          </div>
+          <div id="range" hidden>
+            <div class="flex gap-3 items-center flex-wrap text-sm">
+              <label
+                >From page
+                <input id="first" type="number" min="1" class="w-20 rounded-lg"
+              /></label>
+              <label
+                >to
+                <input id="last" type="number" min="1" class="w-20 rounded-lg"
+              /></label>
+              <span id="total"></span>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <label class="text-sm font-medium"
+              >Language
+              <select id="language" class="rounded-lg ml-1">
+                <option value="eng">English</option>
+                <option value="nld">Dutch</option>
+                <option value="fra">French</option>
+                <option value="deu">German</option>
+                <option value="ita">Italian</option>
+                <option value="por">Portuguese</option>
+                <option value="spa">Spanish</option>
+              </select></label
+            >
+            <div class="flex gap-2 flex-wrap">
+              <button id="sample" class="btn btn-secondary">
+                Try a sample
+              </button>
+              <button id="start" class="btn btn-primary" disabled>
+                Extract text
+              </button>
+            </div>
+          </div>
+        </fieldset>
+        <div class="flex items-center gap-3">
+          <p id="status" role="status" class="flex-1 text-sm text-gray-600">
+            The first scan downloads the OCR engine and language data.
+          </p>
+          <div id="cancel" hidden>
+            <button id="stop" class="btn btn-secondary">Stop</button>
+          </div>
+        </div>
+        <progress
+          id="progress"
+          hidden
+          class="w-full accent-brand-600"
+        ></progress>
+      </section>
+      <section class="card space-y-3">
+        <div class="flex justify-between items-center">
+          <label for="text" class="font-semibold">Extracted text</label>
+          <span id="count" class="text-sm text-gray-500"></span>
+        </div>
+        <textarea
+          id="text"
+          rows="8"
+          class="w-full rounded-xl text-sm"
+          placeholder="Review and edit the result here."
+        ></textarea>
+        <div class="flex gap-2 flex-wrap">
+          <button id="copy" class="btn btn-primary" disabled>Copy text</button>
+          <button id="save" class="btn btn-secondary" disabled>
+            Download .txt
+          </button>
+          <button id="clear" class="btn btn-secondary ml-auto">Clear</button>
+        </div>
+      </section>
+      <footer class="py-6 text-center text-sm text-gray-500">
+        <div class="flex justify-center gap-4">
+          <a href="/">← Back to tools.dave.engineer</a
+          ><a href="https://github.com/dave1010/tools/tree/main/tools/ocr"
+            >About</a
+          >
+        </div>
+      </footer>
+    </main>
+    <script type="module" src="/tools/ocr/ocr.js"></script>
+  </body>
+</html>

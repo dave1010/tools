@@ -199,7 +199,10 @@
           await task.destroy();
         }
         if (!pageContents.some(Boolean)) {
-          setStatus("No embedded text found. Scanned pages may need OCR.");
+          const link = document.createElement("a");
+          link.href = "/tools/ocr/";
+          link.textContent = "Try Image & PDF OCR";
+          statusText.replaceChildren("No embedded text found. ", link);
           return;
         }
 
