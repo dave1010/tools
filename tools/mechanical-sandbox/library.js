@@ -1,3 +1,4 @@
+import { trackPath, railPart } from "./tracks.js";
 import { gallery } from "./gallery.js";
 import { example, assemble, wheel, radius } from "./mechanics.js";
 import { render } from "./draw.js";
@@ -32,7 +33,9 @@ export function showExample(name) {
 function preview(canvas) {
   const { model } = example(canvas.dataset.id);
   const sim = assemble(model);
-  const bodies = model.parts.filter((p) => !p.a);
+  const bodies = model.parts
+    .filter((p) => !p.a)
+    .flatMap((p) => (railPart(p) ? trackPath(p) : [p]));
   const extent = (p) =>
     wheel(p) ? radius(p) + 16 : p.kind === "slider" ? 64 : 26;
   const range = (k) => [

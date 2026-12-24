@@ -841,3 +841,61 @@ dialog::backdrop {
     display: none;
   }
 }
+#paddles {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100% - 16px, 490px);
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+#paddles button,
+#finishTrack {
+  background: #18314f;
+  border-color: #6381a6;
+  color: #ecf6ff;
+  min-height: 44px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#paddles button {
+  flex: 1;
+  max-width: 164px;
+}
+#paddles button.pressed {
+  background: #ffbe61;
+  color: #102039;
+}
+#paddles #launch {
+  background: #2563eb;
+}
+#points {
+  color: #86ffdc;
+  font-weight: 700;
+}
+#finishTrack {
+  position: absolute;
+  bottom: 6px;
+  right: 10px;
+}
+.stage:has(#paddles:not([hidden])) :is(#hint, #time, #scale),
+.stage:has(#finishTrack:not([hidden])) #layers {
+  display: none;
+}
+.stage:has(#paddles:not([hidden])) #layers {
+  bottom: 58px;
+}
+.stage:has(#finishTrack:not([hidden])) #hint {
+  max-width: calc(100% - 100px);
+}
+@media (max-width: 420px) {
+  #paddles button {
+    padding: 4px;
+  }
+  #points {
+    font-size: 10px;
+  }
+}
