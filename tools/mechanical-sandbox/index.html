@@ -15,15 +15,33 @@
     <header>
       <h1><span id="mark"></span> <span>Mechanical Sandbox</span></h1>
       <div class="examples">
-        <select aria-label="Load an example" id="example"></select>
+        <button id="browse" aria-haspopup="dialog" title="Browse examples">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z" />
+          </svg>
+          <span id="example">Examples</span>
+        </button>
         <button id="next" title="Load the next example">Next</button>
       </div>
       <nav>
         <button id="undo" title="Undo (Ctrl Z)">Undo</button
         ><button id="redo" title="Redo (Ctrl Shift Z)">Redo</button>
       </nav>
-      <button id="files" aria-expanded="false" aria-controls="actions">File ▾</button>
+      <button id="files" aria-expanded="false" aria-controls="actions">
+        File ▾
+      </button>
       <div id="actions" hidden>
+        <button id="blank">Blank workbench</button>
+        <button id="share">Share link</button>
+        <button id="restore">Restore autosave</button>
         <button id="open">Open</button>
         <input type="file" hidden id="input" accept=".json,application/json" />
         <button id="save" title="Save project as JSON (Ctrl S)">Save</button>
@@ -50,9 +68,20 @@
           </div>
           <div id="alert" role="status"></div>
           <p id="hint"></p>
+          <select id="layers" aria-label="Visible layer" hidden></select>
+          <div id="selection" hidden>
+            <span id="count"></span>
+            <button id="copyParts">Duplicate</button>
+            <button id="deleteParts">Delete</button>
+            <button id="done">Done</button>
+          </div>
         </section>
         <div class="transport">
-          <button id="build" aria-controls="tools" aria-expanded="false"></button>
+          <button
+            id="build"
+            aria-controls="tools"
+            aria-expanded="false"
+          ></button>
           <button id="run" class="btn btn-primary" title="Run or pause (Space)">
             Run
           </button>
@@ -72,29 +101,57 @@
       </div>
       <aside hidden id="inspector">
         <div class="heading panel-head">
-          <h2>Inspector</h2>
-          <button id="close" aria-label="Close inspector">×</button>
-        </div>
-        <section id="story">
-          <h2 id="position"></h2>
-          <p id="tip"></p>
-        </section>
-        <section>
-          <div class="heading">
-            <h2 id="title">Inspector</h2>
-            <button id="remove" title="Delete selected part (Delete)">
-              Delete
+          <div id="pages" role="group" aria-label="Inspector">
+            <button aria-controls="editPage" aria-pressed="true">Edit</button>
+            <button aria-controls="measurePage" aria-pressed="false">
+              Measure
+            </button>
+            <button aria-controls="physicsPage" aria-pressed="false">
+              Physics
             </button>
           </div>
-          <div id="editor"></div>
-        </section>
-        <section>
+          <button id="close" aria-label="Close inspector">×</button>
+        </div>
+        <select id="parts" aria-label="Select part"></select>
+        <div id="editPage">
+          <details open id="story">
+            <summary id="position"></summary>
+            <p id="tip"></p>
+          </details>
+          <section class="settings">
+            <div class="switches">
+              <label><input id="snapGrid" type="checkbox" /> Grid snap</label>
+              <label><input id="multi" type="checkbox" /> Multi-select</label>
+            </div>
+          </section>
+          <section id="partEditor">
+            <div class="heading">
+              <h2 id="title">Inspector</h2>
+              <button id="remove" title="Delete selected part (Delete)">
+                Delete
+              </button>
+            </div>
+            <div id="editor"></div>
+          </section>
+        </div>
+        <section id="measurePage" hidden>
+          <div class="switches">
+            <label><input id="flow" type="checkbox" /> Power flow</label>
+            <label><input id="vectors" type="checkbox" /> Velocity</label>
+            <label><input id="trace" type="checkbox" checked /> Trace</label>
+            <label><input id="labels" type="checkbox" checked /> Labels</label>
+          </div>
           <div class="heading">
             <h3>Measurements</h3>
             <button id="csv" title="Last 60 seconds for this part">
               Save CSV
             </button>
           </div>
+          <div class="row">
+            <button id="compare">Pin for comparison</button
+            ><button id="unpin" hidden>Clear</button>
+          </div>
+          <p id="reference"></p>
           <dl id="readout"></dl>
           <canvas
             id="plot"
@@ -106,12 +163,24 @@
             <span id="metric"></span><span>Last 5 s</span>
           </div>
         </section>
-        <section>
-          <div class="display-options">
-            <label><input id="trace" type="checkbox" checked /> Trace</label>
-            <label><input id="labels" type="checkbox" checked /> Labels</label>
-          </div>
+        <section id="physicsPage" hidden>
           <h3>Environment</h3>
+          <label class="toggle"
+            ><input type="checkbox" id="physics" /> Torque &amp; inertia</label
+          >
+          <div id="physical" hidden>
+            <p>
+              Set inertia and load on each wheel in Edit. Motor torque limits
+              acceleration.
+            </p>
+            <label class="toggle"
+              ><input type="checkbox" id="collisions" /> Joint collisions</label
+            >
+            <label class="toggle"
+              >Restitution
+              <input type="number" id="restitution" min="0" max="1" step=".05"
+            /></label>
+          </div>
           <div class="fields">
             <label
               >Gravity (m/s²)<input
@@ -140,6 +209,36 @@
         </footer>
       </aside>
     </main>
+    <dialog id="library">
+      <div class="heading">
+        <h2>Example gallery</h2>
+        <button id="dismiss" aria-label="Close gallery">×</button>
+      </div>
+      <div class="filters">
+        <input
+          type="search"
+          id="search"
+          placeholder="Search mechanisms"
+          aria-label="Search examples"
+        />
+        <select id="category" aria-label="Filter examples">
+          <option value="">All groups</option>
+          <option value="star">Favourites</option>
+          <option value="recent">Recent</option>
+        </select>
+        <button id="random">Random</button>
+      </div>
+      <div id="cards"></div>
+    </dialog>
+    <dialog id="sharing">
+      <h2>Share this design</h2>
+      <p>The link contains a copy of the design. No upload is needed.</p>
+      <input id="url" aria-label="Share URL" readonly />
+      <div class="row">
+        <button id="copyLink" class="btn btn-primary">Copy link</button
+        ><button id="closeLink">Close</button>
+      </div>
+    </dialog>
     <script type="module" src="/tools/mechanical-sandbox/app.js"></script>
   </body>
 </html>
