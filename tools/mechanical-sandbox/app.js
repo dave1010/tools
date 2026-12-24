@@ -20,6 +20,13 @@ const board = $("board"),
   ctx = board.getContext("2d");
 const view = { x: 0, y: 0, z: 1, w: 0, h: 0, dpr: 1 };
 const paths = {
+  pause: "M8 5v14M16 5v14",
+  run: "M6 4l13 8-13 8Z",
+  undo: "M9 5L3 11l6 6 M3 11h11a6 6 0 0 1 6 6v2",
+  redo: "M15 5l6 6-6 6 M21 11H10a6 6 0 0 0-6 6v2",
+  inspect: "M3 6h4m4 0h10M3 18h10m4 0h4M7 4h4v4H7zM13 16h4v4h-4z",
+  expand: "M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5",
+  shrink: "M4 9h5V4 M20 9h-5V4 M9 20v-5H4 M15 20v-5h5",
   select: "M5 3L21 13L13 14L8 21Z",
   gear: "M9 2h6l1 4 4-1 2 5-3 2 3 3-3 5-4-2-1 4H9l-1-4-4 1-2-5 3-2-3-3 3-5 4 2Z M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12",
   motor: "M10 5h4v4h-4z M2 9h18v10H2z M20 14h3 M6 12v4 M9 12v4 M12 12v4",
@@ -47,7 +54,7 @@ const names = {
   ruler: "Ruler",
 };
 const hints = {
-  select: "Drag parts to move • Drag the grid to pan • Wheel to zoom",
+  select: "Drag parts or grid • Pinch or scroll to zoom",
   gear: "Click near a gear to mesh it. Pitch circles snap into place.",
   motor:
     "Click to place a powered gear. Enable Motor on any wheel to drive it.",
@@ -69,12 +76,94 @@ function icon(key) {
   );
 }
 $("mark").innerHTML = icon("gear");
+function iconButton(id, key, label) {
+  const button = $(id);
+  button.innerHTML = icon(key);
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+iconButton("undo", "undo", $("undo").title);
+iconButton("redo", "redo", $("redo").title);
+$("inspect").insertAdjacentHTML("afterbegin", icon("inspect"));
+$("inspect").setAttribute("aria-label", "Inspector");
+
+const compact = matchMedia("(max-width: 740px), (max-height: 480px)");
+function panel(id, open) {
+  const button = $(id);
+  $(button.getAttribute("aria-controls")).hidden = !open;
+  button.setAttribute("aria-expanded", open);
+}
+function closeMenus() {
+  panel("files", false);
+  panel("build", false);
+}
+for (const id of ["files", "build", "inspect"]) {
+  $(id).onclick = () => {
+    const open = $(id).getAttribute("aria-expanded") !== "true";
+    closeMenus();
+    if (compact.matches && id !== "inspect") panel("inspect", false);
+    panel(id, open);
+    if (open && id === "build")
+      $("tools").querySelector('[aria-pressed="true"]').focus();
+    if (open && id === "inspect") $("close").focus();
+  };
+}
+$("close").onclick = () => {
+  panel("inspect", false);
+  $("inspect").focus();
+};
+$("actions").addEventListener("click", () => panel("files", false));
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("#tools, #build, #files, #actions")) closeMenus();
+  if (compact.matches && !e.target.closest("aside, #inspect"))
+    panel("inspect", false);
+});
+panel("inspect", matchMedia("(min-width: 1100px)").matches && !compact.matches);
+compact.addEventListener("change", () => panel("inspect", false));
+
+const root = document.documentElement;
+let restoreInspector = false;
+function fullscreenUI(active) {
+  if (active && !root.classList.contains("focus-mode")) {
+    restoreInspector = !$("inspector").hidden;
+    panel("inspect", false);
+  } else if (!active && root.classList.contains("focus-mode")) {
+    panel("inspect", restoreInspector && !compact.matches);
+  }
+  root.classList.toggle("focus-mode", active);
+  iconButton(
+    "fullscreen",
+    active ? "shrink" : "expand",
+    active ? "Exit fullscreen" : "Enter fullscreen",
+  );
+}
+fullscreenUI(false);
+document.addEventListener("fullscreenchange", () =>
+  fullscreenUI(!!document.fullscreenElement),
+);
+$("fullscreen").onclick = async () => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (root.classList.contains("focus-mode")) return fullscreenUI(false);
+  if (document.fullscreenEnabled) {
+    try {
+      await root.requestFullscreen();
+      return;
+    } catch {
+      // Embedded browsers may deny fullscreen even when the API exists.
+    }
+  }
+  fullscreenUI(true);
+};
+
 const toolKeys = Object.keys(names);
 toolKeys.forEach((k, i) => {
   const button = document.createElement("button");
   button.innerHTML = icon(k) + names[k];
   button.title = names[k] + " (" + shortcut[i].toUpperCase() + ")";
-  button.onclick = () => setTool(k);
+  button.onclick = () => {
+    setTool(k);
+    board.focus({ preventScroll: true });
+  };
   button.dataset.key = k;
   $("tools").append(button);
 });
@@ -110,6 +199,11 @@ function notify(message) {
 }
 function setTool(k) {
   tool = k;
+  panel("build", false);
+  const label = k === "select" ? "Tools" : names[k];
+  $("build").innerHTML = icon(k) + "<span>" + label + "</span>";
+  $("build").title = "Build tools · " + names[k];
+  $("build").setAttribute("aria-label", $("build").title);
   pending = hover = measurement = null;
   $("hint").textContent = hints[k];
   board.style.cursor = k === "select" ? "grab" : "crosshair";
@@ -122,8 +216,9 @@ function play(value) {
   running = value;
   accumulator = 0;
   lastTime = performance.now();
-  $("run").textContent = value ? "Ⅱ Pause" : "▶ Run";
+  $("run").innerHTML = value ? icon("pause") + "Pause" : icon("run") + "Run";
 }
+let autoFit = true;
 function resize() {
   const rect = board.getBoundingClientRect();
   view.w = rect.width;
@@ -131,7 +226,7 @@ function resize() {
   view.dpr = Math.min(devicePixelRatio || 1, 2);
   board.width = Math.round(view.w * view.dpr);
   board.height = Math.round(view.h * view.dpr);
-  fit();
+  if (autoFit) fit();
 }
 // Include the sweep of long arms and the sag of the loaded span.
 const motionBounds = {
@@ -147,6 +242,7 @@ const motionBounds = {
   trammel: [-260, -260, 260, 260],
 };
 function fit() {
+  autoFit = true;
   const bodies = model.parts.filter((p) => !p.a);
   if (!bodies.length) {
     view.x = view.y = 0;
@@ -302,7 +398,7 @@ function updateEditor() {
   $("remove").disabled = !p;
   const panel = $("editor");
   panel.replaceChildren();
-  $("title").textContent = p ? names[p.kind] + " " + p.id : "Inspector";
+  $("title").textContent = p ? names[p.kind] + " " + p.id : "Selection";
   function info(text) {
     const note = document.createElement("p");
     note.textContent = text;
@@ -592,11 +688,43 @@ function add(p) {
 function nextId() {
   return 1 + Math.max(0, ...model.parts.map((p) => p.id));
 }
+// Wait for a tap or a deliberate drag before editing. A second finger
+// takes over the gesture until all fingers have lifted.
+const touches = new Map();
+let touchStart = null;
+function pinchGeometry() {
+  const [a, b] = touches.values();
+  return {
+    clientX: (a.clientX + b.clientX) / 2,
+    clientY: (a.clientY + b.clientY) / 2,
+    span: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+  };
+}
+function zoomAt(from, to, factor) {
+  const before = pointer(from);
+  view.z = zoom(view.z * factor);
+  const after = pointer(to);
+  view.x += before.x - after.x;
+  view.y += before.y - after.y;
+  autoFit = false;
+}
 board.addEventListener("pointerdown", (event) => {
-  if (drag || event.button !== 0) return;
+  if (event.button !== 0) return;
   board.focus({ preventScroll: true });
-  const q = pointer(event);
   board.setPointerCapture(event.pointerId);
+  if (event.pointerType !== "touch") {
+    if (!drag && !touches.size) beginDrag(event);
+    return;
+  }
+  touches.set(event.pointerId, event);
+  if (touches.size === 1) touchStart = event;
+  else {
+    touchStart = hover = null;
+    endDrag();
+  }
+});
+function beginDrag(event) {
+  const q = pointer(event);
   if (tool === "ruler") {
     measurement = [q, q];
     drag = { kind: "ruler" };
@@ -654,14 +782,34 @@ board.addEventListener("pointerdown", (event) => {
   if (tool === "motor") p.motor = true;
   snap(p, q);
   add(p);
-});
+}
 board.addEventListener("pointermove", (event) => {
+  if (touches.size) {
+    if (!touches.has(event.pointerId)) return;
+    if (touches.size >= 2) {
+      const before = pinchGeometry();
+      touches.set(event.pointerId, event);
+      const after = pinchGeometry();
+      zoomAt(before, after, after.span / before.span);
+      return;
+    }
+    touches.set(event.pointerId, event);
+    if (touchStart) {
+      if (Math.hypot(event.clientX - touchStart.clientX,
+        event.clientY - touchStart.clientY) < 6) return;
+      if (tool !== "select" && tool !== "ruler") return;
+      beginDrag(touchStart);
+      touchStart = null;
+    }
+    if (!drag) return;
+  }
   const q = pointer(event);
   if (!drag) {
     hover = { ...q, anchor: pickAnchor(q) };
     return;
   }
   if (drag.kind === "pan") {
+    autoFit = false;
     view.x += drag.start.x - q.x;
     view.y += drag.start.y - q.y;
   } else if (drag.kind === "ruler") measurement[1] = q;
@@ -694,9 +842,16 @@ function endDrag() {
   }
   drag = null;
 }
-board.addEventListener("lostpointercapture", endDrag);
-board.addEventListener("pointerup", endDrag);
-board.addEventListener("pointercancel", endDrag);
+function finishPointer(event) {
+  if (event.pointerType === "touch") {
+    if (!touches.delete(event.pointerId)) return;
+    if (touchStart && event.type === "pointerup") beginDrag(event);
+    touchStart = null;
+  }
+  endDrag();
+}
+for (const type of ["lostpointercapture", "pointerup", "pointercancel"])
+  board.addEventListener(type, finishPointer);
 board.addEventListener("pointerleave", () => {
   hover = null;
 });
@@ -704,11 +859,7 @@ board.addEventListener(
   "wheel",
   (event) => {
     event.preventDefault();
-    const before = pointer(event);
-    view.z = zoom(view.z * Math.exp(-event.deltaY * 0.0015));
-    const after = pointer(event);
-    view.x += before.x - after.x;
-    view.y += before.y - after.y;
+    zoomAt(event, event, Math.exp(-event.deltaY * 0.0015));
   },
   { passive: false },
 );
@@ -776,7 +927,7 @@ function loop(now) {
       warning = "Rod length mismatch. Check joint positions and constraints.";
     }
     $("alert").textContent = now < noticeUntil ? notice : warning;
-    metrics();
+    if (!$("inspector").hidden) metrics();
   }
   requestAnimationFrame(loop);
 }
@@ -910,8 +1061,12 @@ $("step").onclick = () => {
 };
 $("reset").onclick = reset;
 $("fit").onclick = fit;
-$("minus").onclick = () => (view.z = zoom(view.z / 1.3));
-$("plus").onclick = () => (view.z = zoom(view.z * 1.3));
+for (const [id, factor] of [["minus", 1 / 1.3], ["plus", 1.3]]) {
+  $(id).onclick = () => {
+    autoFit = false;
+    view.z = zoom(view.z * factor);
+  };
+}
 for (const k of ["gravity", "drag"])
   $(k).onchange = () => change(model, k, $(k).valueAsNumber);
 function chooseExample(name) {
@@ -933,8 +1088,13 @@ document.addEventListener("keydown", (e) => {
     else if (key === "s") $("save").click();
     else return;
   } else if (key === " " && !e.target.matches("button")) $("run").click();
-  else if (key === "escape") setTool("select");
-  else if (key === "delete" || key === "backspace") remove();
+  else if (key === "escape") {
+    if (!$("tools").hidden || !$("actions").hidden) closeMenus();
+    else if (compact.matches && !$("inspector").hidden) panel("inspect", false);
+    else if (root.classList.contains("focus-mode") && !document.fullscreenElement)
+      fullscreenUI(false);
+    else setTool("select");
+  } else if (key === "delete" || key === "backspace") remove();
   else if (key === ".") $("step").click();
   else if (key === "r") reset();
   else if (key === "f") fit();

@@ -16,6 +16,14 @@ Choose from 25 editable examples or use **Next** to cycle through them. Each exa
 
 Choose **Blank workbench** to design a mechanism. Simulation runs locally.
 
+## Workbench controls
+
+- Open the bottom-left tool palette to choose a part or switch back to Move. With Move selected, drag a part to reposition it or drag the grid to pan.
+- Pinch to zoom and slide two fingers to pan with any tool selected. A mouse wheel zooms around the pointer. **Fit** brings the whole mechanism back into view.
+- Use the fullscreen button beside **+** to hide the header and inspector. Browsers without fullscreen support keep their own browser controls visible.
+- Use the bottom-right **Inspector** button to see the example, edit the selected part, check measurements or change Trace, Labels, gravity and damping. On phones the inspector covers the lower part of the workbench.
+- **File** contains Open, Save and Export PNG.
+
 ## Build a drive
 
 1. Add a motor. Place a gear near its edge until their pitch circles snap together. A 20-tooth driver turns a 40-tooth gear at half the speed, in the opposite direction.
