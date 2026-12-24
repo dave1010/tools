@@ -1,3 +1,5 @@
+import { workshops } from "./workshops.js";
+
 // Group, key, menu title and an experiment for the loaded design.
 export const gallery = {
   "Engines & linkages": [
@@ -135,4 +137,5 @@ export const gallery = {
       "Equal cranks drive five different springs. Which slider has the largest swing? Change the motor speed to shift the peak.",
     ],
   ],
+  ...workshops,
 };
