@@ -28,10 +28,26 @@
         <div class="row push">
           <button id="demo">Demo</button>
           <button id="compare">Add B</button>
+          <button id="record">Record</button>
           <button class="primary" id="open">Open audio</button>
         </div>
       </header>
+      <dialog id="capture" aria-labelledby="captureTitle">
+        <h2 id="captureTitle">Microphone recording</h2>
+        <p id="micStatus" role="status"></p>
+        <meter id="meter" min="0" max="1" aria-label="Microphone level"></meter>
+        <audio id="preview" controls hidden></audio>
+        <div class="row">
+          <button id="discard">Cancel</button>
+          <button id="finish" class="push" disabled>Stop recording</button>
+          <button id="useA" hidden>Replace A</button>
+          <button id="useB" class="primary" hidden>Use as B</button>
+        </div>
+      </dialog>
       <input type="file" id="file" accept="audio/*,video/*" hidden />
+      <span role="status" class="push" id="status"
+        >Demo · Try Side to uncover a hidden sweep.</span
+      >
       <div id="layout">
         <section class="analyzer">
           <div class="row source">
@@ -52,6 +68,19 @@
             <button id="play" class="primary">Play region</button
             ><button id="dry">Play original</button>
             <label><input id="loop" type="checkbox" checked /> Loop</label>
+            <select
+              id="speed"
+              aria-label="Playback speed"
+              title="Speed changes pitch"
+            >
+              <option value=".25">¼×</option>
+              <option value=".5">½×</option>
+              <option value=".75">¾×</option>
+              <option selected value="1">1×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+            <label><input type="checkbox" id="reverse" /> Reverse</label>
             <output id="timer">0.000 s</output>
             <div class="row push">
               <button id="undo" disabled title="Undo selection or filter">
@@ -60,7 +89,19 @@
               <button id="redo" disabled title="Redo selection or filter">
                 Redo
               </button>
-              <button id="zoom">Zoom in</button><button id="fit">Fit</button>
+            </div>
+          </div>
+          <div class="row navigation">
+            <div class="row">
+              <button id="selectMode" aria-pressed="true">Select</button>
+              <button id="panMode" aria-pressed="false">Pan</button>
+            </div>
+            <div class="row push">
+              <button id="minus" aria-label="Zoom out">−</button>
+              <output id="scale"></output>
+              <button id="plus" aria-label="Zoom in">+</button>
+              <button id="zoom">To selection</button
+              ><button id="fit">Fit</button>
             </div>
           </div>
           <div id="scope">
@@ -76,11 +117,17 @@
             <div id="band"></div>
             <div id="cursor"></div>
           </div>
+          <div
+            id="overview"
+            role="slider"
+            tabindex="0"
+            aria-label="Pan visible time range"
+          >
+            <canvas id="mini"></canvas>
+            <div id="viewport"></div>
+          </div>
           <div class="row info">
-            <span id="probe"
-              >Drag on the waveform for time, or box a frequency band below
-              it.</span
-            >
+            <span id="probe">Drag to select · Pinch or scroll to zoom</span>
             <div class="row push"><span>−90</span><i></i><span>0 dB</span></div>
           </div>
           <div class="row controls">
@@ -109,11 +156,16 @@
             >
             <button class="push" id="png">Save plot</button>
           </div>
+          <div class="row bookmarks">
+            <button id="bookmark">+ Bookmark</button>
+            <select id="saved" aria-label="Saved regions"></select>
+            <button id="forget">Delete</button>
+          </div>
         </section>
         <aside>
           <section>
             <div class="row">
-              <h2>Inspector</h2>
+              <h2>Selection</h2>
               <button class="push" id="all">Select all</button>
             </div>
             <div class="grid2">
@@ -127,6 +179,13 @@
               <label>High · Hz<input type="number" id="high" min="0" /></label>
             </div>
             <p id="length"></p>
+            <select id="preset" aria-label="Frequency presets">
+              <option value="">Frequency presets…</option>
+              <option value="300,3400,pass">Voice · 300–3400 Hz</option>
+              <option value="0,100,reject">Cut rumble · below 100 Hz</option>
+              <option value="30,70,reject">Reduce 50 Hz hum</option>
+              <option value="40,80,reject">Reduce 60 Hz hum</option>
+            </select>
             <div class="row modes">
               <button id="raw" aria-pressed="true">Full band</button
               ><button id="pass">Isolate</button
@@ -163,9 +222,6 @@
           <button id="wav" class="primary">WAV</button>
           <button id="midi">Melody MIDI</button>
           <button id="csv">Spectrum CSV</button>
-          <span role="status" class="push" id="status"
-            >Demo · Try Side to uncover a hidden sweep.</span
-          >
         </section>
       </div>
       <footer class="row">
