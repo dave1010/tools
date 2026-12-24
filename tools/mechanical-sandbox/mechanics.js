@@ -1,3 +1,13 @@
+import { machines } from "./machines.js";
+import {
+  wheel,
+  radius,
+  meshing,
+  spacing,
+  sameShaft,
+  transmission,
+} from "./transmission.js";
+export { wheel, radius, meshing };
 import { builders } from "./workshops.js";
 
 // Coordinates are millimetres, time seconds, angular speed radians/second clockwise.
@@ -9,8 +19,6 @@ export const radial = (p, angle, r) => ({
   x: p.x + Math.cos(angle) * r,
   y: p.y + Math.sin(angle) * r,
 });
-export const wheel = (p) => p.kind === "gear" || p.kind === "pulley";
-export const radius = (p) => p.teeth * 2.5;
 export const mobile = (p) => p.kind === "mass" || p.kind === "slider";
 export function endpoint(p, anchor) {
   return wheel(p)
@@ -18,17 +26,21 @@ export function endpoint(p, anchor) {
     : p;
 }
 export function body(kind, id, x, y) {
-  const point = { id, kind, x, y };
+  const point = { id, kind, x, y, layer: 1 };
+  if (kind === "cam") point.lift = 20;
   if (wheel(point))
     Object.assign(point, {
-      teeth: kind === "gear" ? 24 : 32,
+      teeth: kind === "gear" ? 24 : kind === "ring" ? 72 : 32,
+      inertia: 0.02,
+      load: 0,
+      hand: 0,
       angle: 0,
       motor: false,
       rpm: 30,
       torque: 2,
     });
   if (mobile(point))
-    Object.assign(point, { mass: 1, vx: 0, vy: 0, vertical: false });
+    Object.assign(point, { size: 13, mass: 1, vx: 0, vy: 0, vertical: false });
   return point;
 }
 export function connect(kind, id, a, b) {
@@ -43,22 +55,14 @@ export function connect(kind, id, a, b) {
   };
 }
 
-export function meshing(parts) {
-  const gears = parts.filter((p) => p.kind === "gear");
-  const pairs = [];
-  for (let i = 0; i < gears.length; i++) {
-    for (const other of gears.slice(i + 1)) {
-      const p = gears[i];
-      if (Math.abs(distance(p, other) - radius(p) - radius(other)) < 0.01)
-        pairs.push([p, other]);
-    }
-  }
-  return pairs;
-}
-
 // Keep existing gear trains engaged when a tooth count is changed.
 export function resizeWheel(parts, p, teeth) {
   const pairs = meshing(parts);
+  const coaxial = (a, b) =>
+    sameShaft(a, b) || !!(a.stage && a.stage === b.stage && !a.arm && !b.arm);
+  const wheels = parts.filter(wheel);
+  for (const [i, a] of wheels.entries())
+    for (const b of wheels.slice(i + 1)) if (coaxial(a, b)) pairs.push([a, b]);
   const angles = pairs.map(([a, b]) => bearing(a, b));
   p.teeth = teeth;
   const visited = new Set([p]),
@@ -73,7 +77,7 @@ export function resizeWheel(parts, p, teeth) {
         radial(
           here,
           angles[i] + (here === a ? 0 : Math.PI),
-          radius(here) + radius(other),
+          coaxial(here, other) ? 0 : spacing(here, other),
         ),
       );
       visited.add(other);
@@ -85,9 +89,17 @@ export function resizeWheel(parts, p, teeth) {
 export function assemble(model) {
   const parts = model.parts;
   const byId = new Map(parts.map((p) => [p.id, p]));
-  const wheels = parts.filter(wheel);
   const moving = parts.filter(mobile);
-  const anchor = (a) => endpoint(byId.get(a.id), a);
+  const anchor = (a) => {
+    const p = byId.get(a.id);
+    if (p.kind !== "bar") return endpoint(p, a);
+    const u = anchor(p.a),
+      v = anchor(p.b);
+    return {
+      x: u.x + (v.x - u.x) * a.fraction,
+      y: u.y + (v.y - u.y) * a.fraction,
+    };
+  };
   const edges = parts
     .filter((p) => p.a)
     .map((link) => ({
@@ -98,119 +110,93 @@ export function assemble(model) {
   const rods = edges.filter((e) => e.link.kind === "bar");
   const springs = edges.filter((e) => e.link.kind === "spring");
   const belts = edges.filter((e) => e.link.kind === "belt");
-  const gears = meshing(parts);
-  const warnings = new Set();
-  const graph = new Map(wheels.map((p) => [p, []]));
-  function join(a, b, sign) {
-    graph.get(a).push({ other: b, sign });
-    graph.get(b).push({ other: a, sign });
-  }
-  for (const [a, b] of gears) join(a, b, -1);
-  for (const { a, b } of belts) join(a, b, 1);
-  for (const a of wheels)
-    for (const b of wheels) {
-      if (a !== b && distance(a, b) < radius(a) + radius(b) - 0.01)
-        warnings.add("Overlapping wheels. Separate their centres.");
+  const { advance, react, drives, gears, warnings } = transmission(
+    model,
+    byId,
+    belts,
+  );
+  // A load at a beam attachment is shared by both ends. Flatten each
+  // constraint once, combining any repeated degrees of freedom.
+  function weights(link) {
+    const terms = new Map();
+    function distribute(ref, k) {
+      const p = byId.get(ref.id);
+      if (p.kind === "bar") {
+        distribute(p.a, k * (1 - ref.fraction));
+        distribute(p.b, k * ref.fraction);
+      } else if (mobile(p) && !p.driver) terms.set(p, (terms.get(p) || 0) + k);
     }
-  // A connected drive has a single source. Belts preserve rotation, gears reverse it.
-  const drives = new Map();
-  for (const root of [...wheels.filter((p) => p.motor), ...wheels]) {
-    if (drives.has(root)) continue;
-    const group = [root];
-    let conflict = false;
-    drives.set(root, { root, ratio: 1 });
-    for (const p of group) {
-      for (const { other, sign } of graph.get(p)) {
-        const ratio = (sign * drives.get(p).ratio * p.teeth) / other.teeth;
-        if (drives.has(other)) {
-          if (Math.abs(drives.get(other).ratio - ratio) > 1e-6) conflict = true;
-          continue;
-        }
-        if (other.motor) conflict = true;
-        if (sign === -1) {
-          // Phase a tooth tip opposite a gap at the line of centres.
-          const phi = bearing(p, other);
-          const desired =
-            phi + Math.PI + ((phi - p.angle) * p.teeth - Math.PI) / other.teeth;
-          const pitch = tau / other.teeth;
-          other.angle =
-            desired + Math.round((other.angle - desired) / pitch) * pitch;
-        }
-        drives.set(other, { root, ratio });
-        group.push(other);
-      }
-    }
-    if (conflict)
-      warnings.add(
-        "Drive locked. Check for multiple motors or conflicting ratios.",
-      );
-    for (const p of group) {
-      const d = drives.get(p);
-      d.rpm = root.motor && !conflict ? root.rpm * d.ratio : 0;
-      d.torque = root.motor && !conflict ? root.torque / Math.abs(d.ratio) : 0;
-      d.powered = root.motor && !conflict;
-    }
+    distribute(link.a, 1);
+    distribute(link.b, -1);
+    return [...terms].map(([p, k]) => ({
+      p,
+      k,
+      ix: p.kind === "slider" && p.vertical ? 0 : k / p.mass,
+      iy: p.kind === "slider" && !p.vertical ? 0 : k / p.mass,
+    }));
   }
-  const weight = (p, x, y) =>
-    !mobile(p)
-      ? 0
-      : p.kind === "mass"
-        ? 1 / p.mass
-        : (p.vertical ? y * y : x * x) / p.mass;
-  function move(p, f, x, y) {
-    if (!mobile(p)) return;
-    if (p.kind === "mass" || !p.vertical) p.x += (f * x) / p.mass;
-    if (p.kind === "mass" || p.vertical) p.y += (f * y) / p.mass;
-  }
+  for (const edge of [...rods, ...springs]) edge.terms = weights(edge.link);
+  const contacts = collisionPairs(model);
   function step() {
-    for (const p of wheels)
-      p.angle = (p.angle + (drives.get(p).rpm * tau * dt) / 60) % tau;
     for (const p of moving) {
       p.px = p.x;
       p.py = p.y;
+      if (p.driver) continue;
       if (p.kind === "mass" || p.vertical) p.vy += model.gravity * 1000 * dt;
       else p.vy = 0;
       if (p.kind === "slider" && p.vertical) p.vx = 0;
     }
-    for (const { link, a, b } of springs) {
+    for (const { link, terms, a, b } of springs) {
       const u = anchor(link.a),
         v = anchor(link.b),
         len = distance(u, v) || 1;
       const impulse = link.stiffness * (len - link.length) * dt;
       const x = (v.x - u.x) / len,
         y = (v.y - u.y) / len;
-      if (mobile(a)) {
-        a.vx += (impulse * x) / a.mass;
-        a.vy += (impulse * y) / a.mass;
-      }
-      if (mobile(b)) {
-        b.vx -= (impulse * x) / b.mass;
-        b.vy -= (impulse * y) / b.mass;
+      const force = impulse / dt / 1000;
+      react(a, u, force * x, force * y);
+      react(b, v, -force * x, -force * y);
+      for (const { p, ix, iy } of terms) {
+        p.vx += impulse * x * ix;
+        p.vy += impulse * y * iy;
       }
     }
+    if (!advance(dt)) return false;
     for (const p of moving) {
+      if (p.driver) continue;
       if (p.kind === "mass" || !p.vertical) p.x += p.vx * dt;
       if (p.kind === "mass" || p.vertical) p.y += p.vy * dt;
     }
     // Project rod lengths with inverse-mass weighting, then reconstruct velocities.
     for (let i = 0; i < 14; i++) {
-      for (const { link, a, b } of rods) {
+      if (i === 7) resolveContacts(contacts, model.restitution ?? 0.8);
+      for (const { link, terms, a, b } of rods) {
         const u = anchor(link.a),
           v = anchor(link.b),
           len = distance(u, v) || 1;
         const x = (v.x - u.x) / len,
           y = (v.y - u.y) / len;
-        const inv = weight(a, x, y) + weight(b, x, y);
+        let inv = 0;
+        for (const { k, ix, iy } of terms) inv += k * (x * x * ix + y * y * iy);
         if (inv < 1e-5) continue;
         const correction = (len - link.length) / inv;
-        move(a, correction, x, y);
-        move(b, -correction, x, y);
+        // Feed the constraint impulse back on the next fixed step.
+        if (model.physics) {
+          const force = correction / (dt * dt * 1000);
+          react(a, u, force * x, force * y);
+          react(b, v, -force * x, -force * y);
+        }
+        for (const { p, ix, iy } of terms) {
+          p.x += correction * x * ix;
+          p.y += correction * y * iy;
+        }
       }
     }
     const decay = Math.exp(-dt * model.drag);
     for (const p of moving) {
-      p.vx = ((p.x - p.px) / dt) * decay;
-      p.vy = ((p.y - p.py) / dt) * decay;
+      const factor = p.driver ? 1 : decay;
+      p.vx = ((p.x - p.px) / dt) * factor;
+      p.vy = ((p.y - p.py) / dt) * factor;
       if (!(Math.abs(p.x) < 100000 && Math.abs(p.y) < 100000)) return false;
     }
     return true;
@@ -246,9 +232,14 @@ export function example(name) {
       ...radial(p, angle, fraction * radius(p)),
     };
   }
-  const build = builders.get(name);
+  const build = builders.get(name) || machines[name]?.[2];
   if (build) {
-    ({ selected, gravity = 0, drag = 0.4 } = build({ add, link, tip }));
+    const { selected, ...options } = build({ add, link, tip });
+    return {
+      model: { parts, gravity, drag, ...options },
+      selected,
+      example: name,
+    };
   } else if (name === "press") {
     const drive = add("gear", -290, -5, 20, 45);
     const idler = add("gear", -200, -5 + 120, 40);
@@ -471,4 +462,49 @@ export function example(name) {
       });
   }
   return { model: { parts, drag, gravity }, selected, example: name };
+}
+
+// Circular joint contacts. Reconstruct the previous position after resolving
+// the normal impulse so de-penetration itself cannot inject kinetic energy.
+function collisionPairs(model) {
+  if (!model.physics || !model.collisions) return [];
+  const pairs = [];
+  const bodies = model.parts.filter((p) =>
+    ["mass", "pin", "gear", "pulley"].includes(p.kind),
+  );
+  for (const [i, a] of bodies.entries())
+    for (const b of bodies.slice(i + 1)) {
+      if (
+        (a.layer ?? 1) !== (b.layer ?? 1) ||
+        !(a.kind === "mass" || b.kind === "mass")
+      )
+        continue;
+      const size = (p) => (wheel(p) ? radius(p) : (p.size ?? 13));
+      pairs.push({ a, b, min: size(a) + size(b) });
+    }
+  return pairs;
+}
+function resolveContacts(pairs, e) {
+  for (const { a, b, min } of pairs) {
+    const d = distance(a, b);
+    if (d >= min) continue;
+    const x = d ? (b.x - a.x) / d : 1,
+      y = d ? (b.y - a.y) / d : 0;
+    const wa = a.kind === "mass" ? 1 / a.mass : 0,
+      wb = b.kind === "mass" ? 1 / b.mass : 0;
+    const speed = (p) =>
+      p.kind === "mass" ? (p.x - p.px) * x + (p.y - p.py) * y : 0;
+    const impulse = -(1 + e) * Math.min(0, speed(b) - speed(a));
+    for (const [p, w] of [
+      [a, -wa],
+      [b, wb],
+    ])
+      if (w) {
+        const shift = w / (wa + wb);
+        p.x += x * shift * (min - d);
+        p.y += y * shift * (min - d);
+        p.px += x * shift * (min - d - impulse);
+        p.py += y * shift * (min - d - impulse);
+      }
+  }
 }
