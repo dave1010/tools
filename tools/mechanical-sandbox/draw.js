@@ -1,5 +1,6 @@
 import { wheel, radius, tau, radial, distance, bearing } from "./mechanics.js";
 
+import { layer } from "./transmission.js";
 const steel = ["#c1d7ee", "#769cc2", "#335473"];
 const brass = ["#ffe2a3", "#f4b85b", "#a96114"];
 const blue = ["#8edcff", "#439ee7", "#1a5b98"];
@@ -55,7 +56,14 @@ function gear(c, p, active) {
   c.save();
   c.translate(p.x, p.y);
   const r = radius(p);
-  const colors = p.motor ? brass : p.id % 2 === 0 ? steel : blue;
+  const colors =
+    p.color && !p.hand
+      ? [paper, p.color, "#284566"]
+      : p.motor
+        ? brass
+        : p.id % 2 === 0
+          ? steel
+          : blue;
   const gear = p.kind === "gear";
   const outer = r + (gear ? 4 : 0);
   // Colour gradients stay fixed to the light as the body turns.
@@ -214,6 +222,128 @@ function rail(c, p) {
   c.restore();
 }
 
+function hardware(c, p, parts, active) {
+  const r = radius(p);
+  if (p.kind === "carrier") {
+    for (const q of parts.filter((q) => q.arm === p.id && q.planet)) {
+      line(c, p, q, ink, 24);
+      line(c, p, q, active ? focus : "#e5b766", 18);
+      bolt(c, q);
+    }
+    bolt(c, p, 1.5, brass);
+    return;
+  }
+  if (p.kind === "cam") {
+    const offset = radial(p, p.angle, p.lift);
+    disc(
+      c,
+      offset.x,
+      offset.y,
+      r,
+      gradientAt(c, offset, r, p.motor ? brass : blue),
+      active ? focus : ink,
+      3,
+    );
+    line(c, p, offset, ink, 5);
+    bolt(c, p, 1.3);
+    return;
+  }
+  if (p.kind === "ring") {
+    c.save();
+    c.translate(p.x, p.y);
+    c.rotate(p.angle);
+    c.beginPath();
+    ring(c, 0, 0, r + 18);
+    c.closePath();
+    for (let i = 0; i < p.teeth; i++) {
+      for (const [u, h] of [
+        [-0.5, 5],
+        [-0.32, 5],
+        [-0.15, -4],
+        [0.15, -4],
+        [0.32, 5],
+      ]) {
+        const t = ((i + u) * tau) / p.teeth;
+        c.lineTo((r + h) * Math.cos(t), (r + h) * Math.sin(t));
+      }
+    }
+    c.closePath();
+    finish(
+      c,
+      gradient(c, r, p.motor ? brass : steel),
+      active ? focus : paper,
+      1.5,
+    );
+    disc(c, r + 11, 0, 4, ink);
+    c.restore();
+    return;
+  }
+  gear(c, p, active);
+}
+function gradientAt(c, p, r, colors) {
+  c.save();
+  c.translate(p.x, p.y);
+  const fill = gradient(c, r, colors);
+  c.restore();
+  return fill;
+}
+function rack(c, p) {
+  const pitch = 5 * Math.PI;
+  c.beginPath();
+  c.moveTo(p.x - 12 * pitch, p.y + 10);
+  for (let i = -12; i < 12; i++)
+    for (const [u, h] of [
+      [0, -23],
+      [0.18, -23],
+      [0.34, -32],
+      [0.66, -32],
+      [0.82, -23],
+      [1, -23],
+    ])
+      c.lineTo(p.x + (i + u) * pitch, p.y + h);
+  c.lineTo(p.x + 12 * pitch, p.y + 10);
+  c.closePath();
+  finish(c, "#94b7d6", ink, 2);
+  line(
+    c,
+    { x: p.x - 175, y: p.y - 6 },
+    { x: p.x + 175, y: p.y - 6 },
+    "#385c80",
+    5,
+  );
+}
+function arrow(c, a, b, z, color) {
+  const t = bearing(a, b),
+    size = 7 / z;
+  line(c, a, b, color, 1.6 / z);
+  for (const sign of [-1, 1])
+    line(c, b, radial(b, t + Math.PI + sign * 0.55, size), color, 2 / z);
+}
+function driveOverlay(c, p, d, z, time) {
+  if (!d.powered) return;
+  const r = radius(p) * 0.73;
+  const color = d.stalled ? "#ff8577" : "#79f3da";
+  if (d.from && distance(d.from, p) > 1) {
+    const a = d.from,
+      b = p;
+    line(c, a, b, color + "66", 2 / z);
+    const t = (time * 0.75) % 1;
+    disc(c, a.x + t * (b.x - a.x), a.y + t * (b.y - a.y), 4 / z, color);
+    arrow(c, a, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, z, color);
+  }
+  if (!d.rpm) return;
+  const sign = Math.sign(d.rpm);
+  c.beginPath();
+  c.arc(p.x, p.y, r, -Math.PI / 2 - sign, -Math.PI / 2 + sign, sign < 0);
+  finish(c, null, color, 2 / z);
+  arrow(
+    c,
+    radial(p, -Math.PI / 2 + 0.88 * sign, r),
+    radial(p, -Math.PI / 2 + sign, r),
+    z,
+    color,
+  );
+}
 export function render(
   c,
   {
@@ -230,6 +360,12 @@ export function render(
     tool,
     drag,
     rails,
+    activeLayer = 0,
+    selection = new Set(),
+    flow = false,
+    vectors = false,
+    time = 0,
+    compare = false,
   },
 ) {
   const { z, x: cx, y: cy, w, h, dpr } = view;
@@ -240,7 +376,7 @@ export function render(
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.fillStyle = ink;
   c.fillRect(0, 0, w, h);
-  const grid = 25 * z * (z < 0.38 ? 4 : z > 2.4 ? 0.5 : 1);
+  const grid = Math.max(6, 25 * z * (z < 0.38 ? 4 : z > 2.4 ? 0.5 : 1));
   const zero = screen({ x: 0, y: 0 });
   for (let col = -Math.floor(zero.x / grid); zero.x + col * grid < w; col++) {
     for (let row = -Math.floor(zero.y / grid); zero.y + row * grid < h; row++) {
@@ -258,47 +394,106 @@ export function render(
   c.translate(zero.x, zero.y);
   c.scale(z, z);
   c.lineCap = c.lineJoin = "round";
-  const parts = model.parts;
-  for (const p of parts) if (p.kind === "slider") rail(c, rails.get(p.id) || p);
-  for (const p of parts) if (wheel(p)) gear(c, p, selected === p);
-  for (const p of parts)
-    if (p.kind === "belt")
-      belt(c, sim.byId.get(p.a.id), sim.byId.get(p.b.id), z, p === selected);
-  for (const p of parts)
-    if (p.kind === "slider") carriage(c, p, selected === p);
-  for (const p of parts)
-    if (p.a && p.kind !== "belt") {
-      const a = sim.anchor(p.a),
-        b = sim.anchor(p.b);
-      if (p.kind === "bar") bar(c, a, b, selected === p);
-      else coil(c, a, b, selected === p);
-      bolt(c, a);
-      bolt(c, b);
-    }
-  for (const p of parts) {
-    if (p.kind === "pin") {
-      c.beginPath();
-      c.moveTo(p.x, p.y - 8);
-      c.lineTo(p.x - 22, p.y + 22);
-      c.lineTo(p.x + 22, p.y + 22);
-      c.closePath();
-      finish(c, "#637c9a", paper, 1);
-      line(
-        c,
-        { x: p.x - 26, y: p.y + 22 },
-        { x: p.x + 26, y: p.y + 22 },
-        paper,
-        3,
-      );
-    }
-    if (p.kind === "mass") disc(c, p.x, p.y, 13, "#f7b767", ink, 2);
-    if (!p.a && !wheel(p)) {
-      bolt(c, p);
-      if (p === selected) disc(c, p.x, p.y, 18, null, focus, 2 / z);
+  const parts = model.parts
+    .filter((p) => !activeLayer || layer(p) === activeLayer)
+    .sort((a, b) => layer(a) - layer(b));
+  const active = (p) => selected === p || selection.has(p.id);
+  // Render a complete plane at a time, back to front.
+  for (const level of new Set(parts.map(layer))) {
+    const plane = parts.filter((p) => layer(p) === level);
+    for (const p of plane)
+      if (p.kind === "slider" && !p.driver) rail(c, rails.get(p.id) || p);
+    for (const p of plane)
+      if (p.arm && !p.planet) {
+        const base = sim.byId.get(p.arm);
+        line(c, base, p, ink, 22);
+        line(c, base, p, "#7793b5", 15);
+      }
+    for (const p of plane)
+      if (wheel(p) && p.kind !== "carrier") hardware(c, p, parts, active(p));
+    for (const p of plane)
+      if (p.kind === "carrier") hardware(c, p, parts, active(p));
+    for (const p of plane)
+      if (p.kind === "belt")
+        belt(c, sim.byId.get(p.a.id), sim.byId.get(p.b.id), z, active(p));
+    for (const p of plane)
+      if (p.kind === "slider") {
+        if (p.driver && !p.vertical) rack(c, p);
+        else carriage(c, p, active(p));
+      }
+    for (const p of plane)
+      if (p.a && p.kind !== "belt") {
+        const a = sim.anchor(p.a),
+          b = sim.anchor(p.b);
+        if (p.kind === "bar") bar(c, a, b, active(p));
+        else coil(c, a, b, active(p));
+        bolt(c, a);
+        bolt(c, b);
+      }
+    for (const p of plane) {
+      if (p.kind === "pin") {
+        c.beginPath();
+        c.moveTo(p.x, p.y - 8);
+        c.lineTo(p.x - 22, p.y + 22);
+        c.lineTo(p.x + 22, p.y + 22);
+        c.closePath();
+        finish(c, "#637c9a", paper, 1);
+        line(
+          c,
+          { x: p.x - 26, y: p.y + 22 },
+          { x: p.x + 26, y: p.y + 22 },
+          paper,
+          3,
+        );
+      }
+      if (p.kind === "mass")
+        disc(c, p.x, p.y, p.size ?? 13, p.color || "#f7b767", ink, 2);
+      if (!p.a && !wheel(p)) {
+        bolt(c, p);
+        if (active(p))
+          disc(c, p.x, p.y, (p.size ?? 13) + 5, null, focus, 2 / z);
+      }
     }
   }
-  if (trace && selected && history.length) {
+  const hands = parts.filter((p) => p.hand);
+  for (const p of hands) {
+    if (
+      p.hand !==
+      Math.max(...hands.filter((q) => distance(p, q) < 0.01).map((q) => q.hand))
+    )
+      continue;
+    if (hands.filter((q) => distance(p, q) < 0.01).length < 2) continue;
+    disc(c, p.x, p.y, p.hand, "#0a172c99", "#b4c9e3", 2 / z);
+    for (let i = 0; i < 60; i++) {
+      const a = (i * tau) / 60;
+      line(
+        c,
+        radial(p, a, p.hand * 0.99),
+        radial(p, a, p.hand * (i % 5 ? 0.963 : 0.91)),
+        paper,
+        (i % 5 ? 1 : 2) / z,
+      );
+    }
+  }
+  for (const p of parts) {
+    if (p.shaft) disc(c, p.x, p.y, 12, null, "#f6c679", 3);
+    if (p.hand) {
+      const tip = radial(p, p.angle - Math.PI / 2, p.hand);
+      line(c, p, tip, ink, 6 / z);
+      line(c, p, tip, p.color || focus, 3 / z);
+      bolt(c, p);
+    }
+    if (flow && wheel(p)) driveOverlay(c, p, sim.drives.get(p), z, time);
+    if (vectors && p.mass)
+      arrow(c, p, { x: p.x + p.vx * 0.08, y: p.y + p.vy * 0.08 }, z, "#ffb868");
+  }
+  if (trace && selected && parts.includes(selected) && history.length) {
     const pts = history.slice(-150);
+    if (compare) {
+      c.beginPath();
+      for (const row of pts) if (row.length > 4) c.lineTo(row[4], row[5]);
+      finish(c, null, "#ffb868", 2 / z);
+    }
     c.beginPath();
     for (const row of pts) c.lineTo(row[1], row[2]);
     finish(c, null, focus, 1.9 / z);
@@ -329,14 +524,27 @@ export function render(
   const tags = [];
   if (labels)
     for (const p of parts) {
-      if (!wheel(p)) continue;
+      if (!wheel(p)) {
+        if (p.label && !p.a) {
+          const s = screen(p);
+          tag(s.x, s.y - 32, p.label);
+        }
+        continue;
+      }
+      if (hands.length > 1 && hands.some((q) => distance(q, p) < q.hand))
+        continue;
+      if (p.planet && p !== selected) continue;
       const s = screen(p);
       if (s.x < 0 || s.x > w || s.y < 0 || s.y > h) continue;
       const speed = sim.drives.get(p).rpm;
       const label =
-        (p.motor ? "M · " : "") +
-        (p.kind === "gear" ? p.teeth + "T" : 2 * radius(p) + " mm") +
-        (w >= 610 ? " · " + Number(speed.toFixed(1)) + " rpm" : "");
+        (p.label ||
+          (p.kind === "carrier" && "Carrier") ||
+          (p.motor ? "M · " : "") +
+            (["gear", "ring"].includes(p.kind)
+              ? p.teeth + "T"
+              : 2 * radius(p) + " mm")) +
+        (w >= 610 ? " · " + Number(speed.toPrecision(4)) + " rpm" : "");
       const offset = radius(p) * z + 25;
       const y =
         s.y > h * 0.55 && s.y + offset < h - 50 ? s.y + offset : s.y - offset;

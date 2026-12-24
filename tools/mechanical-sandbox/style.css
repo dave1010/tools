@@ -347,7 +347,7 @@ footer {
 #story {
   background: #f0f6ff;
 }
-#story h2 {
+#story summary {
   color: #1448a0;
   font-size: 13px;
 }
@@ -356,7 +356,7 @@ footer {
   line-height: 1.45;
   margin-top: 6px;
 }
-#example {
+#browse {
   min-width: 0;
   width: 235px;
 }
@@ -446,7 +446,7 @@ nav button,
   .examples {
     flex: 1;
   }
-  #example {
+  #browse {
     flex: 1;
     width: 0;
   }
@@ -532,5 +532,312 @@ nav button,
   }
   #run {
     min-width: 59px;
+  }
+}
+#browse,
+.row,
+.filters,
+#selection,
+.switches label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#browse svg {
+  flex: none;
+  color: var(--blue);
+}
+#example {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#story {
+  padding: 12px 16px;
+}
+#story summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+#parts,
+#editor select,
+#editor input[type="text"],
+#url {
+  width: 100%;
+  min-width: 0;
+}
+#editor input[type="text"],
+#url,
+#search {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  padding: 8px;
+}
+#editor input[type="color"] {
+  width: 42px;
+  height: 38px;
+  background: none;
+  flex: none;
+}
+aside section {
+  padding: 12px 16px;
+}
+.panel-head {
+  z-index: 1;
+}
+.switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.switches label {
+  min-height: 34px;
+}
+#reference {
+  color: #955007;
+  font-size: 12px;
+  margin-top: 8px;
+}
+#editor .row,
+#editor details,
+#editor select,
+#sharing .row,
+#sharing input {
+  margin-top: 10px;
+}
+#editor summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+}
+#editor button {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+#editor .row button {
+  flex: 1;
+}
+#editor .row select {
+  margin: 0;
+}
+#layers,
+#selection {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  background-color: #142842;
+  color: white;
+  border: 1px solid #48617d;
+}
+#layers {
+  background-image: none;
+  appearance: auto;
+  padding: 4px 6px;
+}
+#selection {
+  padding: 5px 8px;
+  border-radius: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  right: auto;
+  white-space: nowrap;
+}
+#selection button {
+  padding: 5px 8px;
+}
+.stage:has(#selection:not([hidden])) :is(#hint, #layers) {
+  display: none;
+}
+.stage:has(#layers:not([hidden])) #hint {
+  max-width: calc(100% - 130px);
+}
+dialog {
+  color: #192b44;
+  border-radius: 16px;
+  box-shadow: 0 20px 90px #030c1c77;
+  padding: 16px;
+  margin: auto;
+  max-width: 96vw;
+  max-height: 94dvh;
+}
+dialog::backdrop {
+  background: #06101fc4;
+}
+#library[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 960px;
+  height: min(780px, 94dvh);
+}
+#dismiss {
+  font-size: 25px;
+  width: 40px;
+}
+#search {
+  flex: 1;
+  min-width: 0;
+}
+#cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 12px;
+  overflow: auto;
+  align-content: start;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+#cards > div {
+  position: relative;
+}
+#cards .preview {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 11px;
+  text-align: left;
+  padding: 0 0 10px;
+  text-indent: 10px;
+  font-weight: 650;
+}
+.preview canvas {
+  background: var(--navy);
+  width: 100%;
+  margin-bottom: 9px;
+}
+.star {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  color: #dce3ed;
+  background: #0b1728ce;
+  border: none;
+  font-size: 19px;
+  padding: 4px;
+  width: 36px;
+  min-height: 36px;
+}
+.star[aria-pressed="true"] {
+  color: #ffc459;
+  background: #273653;
+}
+#sharing {
+  width: 410px;
+}
+#sharing p {
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  #browse {
+    padding: 6px;
+  }
+  .filters {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  #search {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  #cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #cards .preview {
+    font-size: 12px;
+    text-indent: 5px;
+  }
+  #library {
+    padding: 10px;
+  }
+  #selection {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .stage:has(#layers:not([hidden])) #hint {
+    font-size: 11px;
+  }
+}
+#editor .row {
+  flex-wrap: wrap;
+}
+#editor .row input[type="text"] {
+  flex: 1;
+}
+#editor .row button {
+  min-width: max-content;
+}
+#editor .toggle input[type="number"],
+#physical input[type="number"] {
+  width: 90px;
+}
+#reference,
+#title {
+  overflow-wrap: anywhere;
+}
+.panel-head {
+  padding: 7px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+#pages {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #edf2fa;
+}
+#pages button {
+  flex: 1;
+  padding: 5px 6px;
+  min-height: 34px;
+  background: transparent;
+  color: #435977;
+}
+#pages button[aria-pressed="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 3px #24375530;
+}
+#parts {
+  width: calc(100% - 28px);
+  margin: 10px 14px;
+  flex-shrink: 0;
+}
+.settings {
+  padding-block: 2px 6px;
+}
+#measurePage .switches {
+  margin: 0 0 10px;
+}
+#physicsPage p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+#physicsPage label {
+  min-height: 32px;
+}
+
+/* Keep live measurements and the mechanism visible together on phones. */
+@media (max-width: 740px) and (min-height: 540px) and (orientation: portrait) {
+  main:has(aside:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) 46% auto;
+  }
+  main:has(aside:not([hidden])) .transport {
+    grid-row: 3;
+  }
+  aside {
+    grid-area: 2 / 1;
+    width: 100%;
+    max-height: none;
+    align-self: stretch;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  main:has(aside:not([hidden])) #hint {
+    display: none;
   }
 }

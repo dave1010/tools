@@ -1,5 +1,16 @@
 import { bounds } from "./workshops.js";
-import { gallery } from "./gallery.js";
+import { library, showExample, choices } from "./library.js";
+import {
+  assembly,
+  duplicate,
+  without,
+  limits,
+  validate,
+  shareHash,
+  fromHash,
+} from "./project.js";
+import { layer, geared, spacing, sameShaft } from "./transmission.js";
+import { planetary, guided, sizeStage } from "./machines.js";
 import {
   assemble,
   example,
@@ -21,6 +32,14 @@ const board = $("board"),
   ctx = board.getContext("2d");
 const view = { x: 0, y: 0, z: 1, w: 0, h: 0, dpr: 1 };
 const paths = {
+  ring: "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M5 9h3V6h8v3h3v6h-3v3H8v-3H5Z",
+  shaft:
+    "M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0M3 12a9 4 0 0 0 18 0M3 18a9 4 0 0 0 18 0M12 6v13",
+  rack: "M2 19h20M2 16v-3h4v3h4v-3h4v3h4v-3h4v3M17 7a5 5 0 1 1-10 0a5 5 0 1 1 10 0",
+  cam: "M7 12Q12 -6 18 11A7 7 0 1 1 7 12M14 16a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+  planetary:
+    "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M12 5v7l6 4M12 12l-6 4M12 6h.1M6 16h.1M18 16h.1",
+  multi: "M3 3h12v12H3z M18 9h3v12H9v-3 M6 9l2 2 4-5",
   pause: "M8 5v14M16 5v14",
   run: "M6 4l13 8-13 8Z",
   undo: "M9 5L3 11l6 6 M3 11h11a6 6 0 0 1 6 6v2",
@@ -50,11 +69,24 @@ const names = {
   pin: "Pin",
   mass: "Joint",
   slider: "Slider",
-  bar: "Rod",
+  bar: "Beam",
   spring: "Spring",
   ruler: "Ruler",
+  ring: "Ring",
+  shaft: "Shaft",
+  rack: "Rack",
+  cam: "Cam",
+  planetary: "Planet",
+  multi: "Select+",
 };
 const hints = {
+  ring: "Place an internal gear. Snap a smaller gear inside its rim.",
+  shaft: "Tap a wheel to stack a second gear on its shaft.",
+  rack: "Tap a gear to attach a rack, or an empty spot for a powered pair.",
+  cam: "Place an eccentric cam with a guided follower.",
+  planetary:
+    "Place a planetary set. Select the carrier to change the held member.",
+  multi: "Tap parts to select a group. Drag a selected body to move it.",
   select: "Drag parts or grid • Pinch or scroll to zoom",
   gear: "Click near a gear to mesh it. Pitch circles snap into place.",
   motor:
@@ -64,11 +96,11 @@ const hints = {
   mass: "Place a free joint, then connect a rod or spring.",
   slider: "Place a carriage. Change its direction in the inspector.",
   belt: "Select two wheels to link their hubs.",
-  bar: "Select two parts. Click off-centre on a wheel to add a crank.",
+  bar: "Connect a joint or slider to a part, crank pin or point along a beam.",
   spring: "Select two parts to connect them with a spring.",
   ruler: "Drag between two points to measure their distance.",
 };
-const shortcut = "vgmpbajsltk";
+const shortcut = "vgmpbajsltkiqdcnu";
 function icon(key) {
   return (
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
@@ -116,7 +148,10 @@ $("close").onclick = () => {
 $("actions").addEventListener("click", () => panel("files", false));
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest("#tools, #build, #files, #actions")) closeMenus();
-  if (compact.matches && !e.target.closest("aside, #inspect"))
+  if (
+    compact.matches &&
+    !e.target.closest("aside, #inspect, #board, .zoom, .transport, #layers")
+  )
     panel("inspect", false);
 });
 panel("inspect", matchMedia("(min-width: 1100px)").matches && !compact.matches);
@@ -170,6 +205,22 @@ toolKeys.forEach((k, i) => {
 });
 
 const clone = structuredClone;
+const selection = new Set();
+let pinned = null,
+  activeLayer = 0;
+const partName = (p) =>
+  p.label ||
+  (p.kind === "carrier"
+    ? "Carrier"
+    : p.driver
+      ? p.vertical
+        ? "Follower"
+        : "Rack"
+      : names[p.kind]) +
+    " " +
+    p.id;
+const visible = (p) => !activeLayer || layer(p) === activeLayer;
+const storageKey = "mechanics.autosave.v2";
 let model,
   sim,
   selected,
@@ -200,6 +251,9 @@ function notify(message) {
 }
 function setTool(k) {
   tool = k;
+  $("multi").checked = k === "multi";
+  if (k !== "multi") selection.clear();
+  selectionUI();
   panel("build", false);
   const label = k === "select" ? "Tools" : names[k];
   $("build").innerHTML = icon(k) + "<span>" + label + "</span>";
@@ -232,6 +286,8 @@ function resize() {
 // Include the sweep of long arms and the sag of the loaded span.
 const motionBounds = {
   ...bounds,
+  cradle: [-245, -30, 485, 350],
+  rackDrive: [-400, -90, 400, 160],
   pendulum: [-270, -155, 270, 180],
   triple: [-410, -175, 410, 410],
   circus: [-320, -320, 320, 320],
@@ -258,7 +314,18 @@ function fit() {
     -Infinity,
   ];
   for (const p of bodies) {
-    const r = wheel(p) ? radius(p) + 16 : 26;
+    if (p.arm) {
+      const parent = sim.byId.get(p.arm);
+      const reach = p.reach + Math.max(p.hand || 0, radius(p)) + 20;
+      left = Math.min(left, parent.x - reach);
+      right = Math.max(right, parent.x + reach);
+      top = Math.min(top, parent.y - reach);
+      bottom = Math.max(bottom, parent.y + reach);
+      continue;
+    }
+    const r = wheel(p)
+      ? Math.max(p.hand || 0, radius(p) + (p.lift || 0)) + 20
+      : (p.size || 13) + 13;
     const w = p.kind === "slider" && !p.vertical ? 155 : r;
     const h = p.kind === "slider" && p.vertical ? 155 : r;
     left = Math.min(left, p.x - w);
@@ -289,6 +356,7 @@ function historyStep(from, to) {
   to.push(snapshot());
   const state = from.pop();
   load(state);
+  autosave();
 }
 function rebuild() {
   sim = assemble(model);
@@ -300,7 +368,8 @@ function rebuild() {
   updateEditor();
   sample();
 }
-function commit() {
+function commit(save = true) {
+  pending = hover = null;
   for (const p of model.parts)
     if (mobile(p)) {
       p.vx = p.vy = 0;
@@ -309,22 +378,23 @@ function commit() {
     }
   rebuild();
   design = clone(model);
+  if (save) autosave();
+}
+function autosave() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(design));
+    $("restore").disabled = false;
+  } catch {
+    notify("Autosave unavailable. Use File → Save.");
+  }
 }
 let currentExample = "";
-const choices = Object.values(gallery).flat();
-for (const [label, rows] of Object.entries(gallery)) {
-  const group = document.createElement("optgroup");
-  group.label = label;
-  for (const [id, title] of rows) group.append(new Option(title, id));
-  $("example").append(group);
-}
-$("example").append(new Option("Blank workbench", "empty"));
-const custom = new Option("Saved project", "");
-custom.hidden = true;
-$("example").append(custom);
 function load(state) {
   currentExample = state.example || "";
-  $("example").value = currentExample;
+  showExample(currentExample);
+  inspectorPage("editPage");
+  activeLayer = 0;
+  pinned = null;
   const index = choices.findIndex(([key]) => key === currentExample);
   $("story").hidden = index < 0;
   if (index >= 0) {
@@ -339,7 +409,7 @@ function load(state) {
   selected = state.selected;
   drag = null;
   noticeUntil = 0;
-  commit();
+  commit(false);
   fit();
 }
 function reset() {
@@ -355,38 +425,210 @@ function choose(id) {
   sample();
   updateEditor();
 }
+function inspectorPage(id) {
+  for (const button of $("pages").children) {
+    const target = button.getAttribute("aria-controls");
+    $(target).hidden = target !== id;
+    button.setAttribute("aria-pressed", target === id);
+  }
+  $("inspector").scrollTop = 0;
+}
+for (const button of $("pages").children)
+  button.onclick = () => inspectorPage(button.getAttribute("aria-controls"));
+function selectionUI() {
+  $("selection").hidden = tool !== "multi";
+  $("count").textContent = selection.size + " picked";
+  $("copyParts").disabled = $("deleteParts").disabled = !selection.size;
+}
+function picked() {
+  return selection.size ? selection : new Set(selected ? [selected] : []);
+}
 function remove() {
-  if (!sel()) return;
+  const ids = picked();
+  if (!ids.size) return;
+  const parts = without(model.parts, ids);
+  if (model.parts.some((p) => p.locked && !parts.includes(p)))
+    return notify("Unlock before deleting.");
   remember();
   play(false);
-  model.parts = model.parts.filter(
-    (p) => p.id !== selected && p.a?.id !== selected && p.b?.id !== selected,
-  );
+  model.parts = parts;
   selected = null;
   setTool("select");
   commit();
 }
-const limits = {
-  teeth: [8, 100, 1],
-  rpm: [-150, 150, 1],
-  torque: [0, 500, 0.1],
-  mass: [0.1, 100, 0.1],
-  length: [1, 10000, 1],
-  stiffness: [1, 1500, 1],
-  gravity: [-30, 30, 0.1],
-  drag: [0, 10, 0.1],
-  x: [-50000, 50000, 1],
-  y: [-50000, 50000, 1],
+function copySelection() {
+  const group = assembly(model.parts, picked());
+  const bodies = group.filter((p) => !p.a);
+  if (!bodies.length) return notify("Select bodies to duplicate.");
+  const width =
+    Math.max(...bodies.map((p) => p.x + (wheel(p) ? radius(p) : 35))) -
+    Math.min(...bodies.map((p) => p.x - (wheel(p) ? radius(p) : 35)));
+  const copies = duplicate(model.parts, picked(), width + 60, 0);
+  if (!copies.length)
+    return notify("Include the connected parts and their drivers.");
+  if (!room(copies.length)) return;
+  remember();
+  play(false);
+  model.parts.push(...copies);
+  selected = copies.find((p) => !p.a).id;
+  selection.clear();
+  for (const p of copies) selection.add(p.id);
+  setTool("multi");
+  commit();
+  fit();
+}
+$("copyParts").onclick = copySelection;
+$("deleteParts").onclick = remove;
+$("done").onclick = () => setTool("select");
+$("multi").onchange = () => setTool($("multi").checked ? "multi" : "select");
+$("parts").onchange = () => {
+  const id = Number($("parts").value);
+  if (!id) return;
+  activeLayer = 0;
+  choose(id);
+  updateEditor();
 };
+$("layers").onchange = () => {
+  activeLayer = Number($("layers").value);
+  setTool("select");
+};
+function refreshControls(p) {
+  if (!sim.byId.has(pinned)) pinned = null;
+  $("csv").disabled = $("compare").disabled = !p;
+  $("unpin").hidden = !pinned;
+  $("reference").textContent = pinned
+    ? "Orange · " + partName(sim.byId.get(pinned))
+    : "";
+  $("physics").checked = !!model.physics;
+  $("physical").hidden = !model.physics;
+  $("collisions").checked = !!model.collisions;
+  $("restitution").value = model.restitution ?? 0.8;
+  const levels = [...new Set(model.parts.map(layer))].sort((a, b) => a - b);
+  if (!levels.includes(activeLayer)) activeLayer = 0;
+  $("layers").replaceChildren(
+    new Option("All layers", "0"),
+    ...levels.map((n) => new Option("Layer " + n, n)),
+  );
+  $("layers").value = String(activeLayer);
+  $("layers").hidden = !levels.some((n) => n > 1);
+  $("parts").replaceChildren(
+    new Option("Choose a part…", ""),
+    ...model.parts.map(
+      (q) =>
+        new Option(
+          "L" +
+            layer(q) +
+            " · " +
+            partName(q) +
+            (q.shaft ? " · Shaft " + q.shaft : ""),
+          q.id,
+        ),
+    ),
+  );
+  $("parts").value = p?.id ?? "";
+  selectionUI();
+}
+for (const key of ["physics", "collisions", "restitution"])
+  $(key).onchange = () =>
+    change(
+      model,
+      key,
+      key === "restitution" ? $(key).valueAsNumber : $(key).checked,
+    );
+function room(n) {
+  if (model.parts.length + n <= 200) return true;
+  notify("Project limit reached (200 parts).");
+  return false;
+}
+function create(kind, x, y, teeth, rpm) {
+  const p = body(kind, nextId(), x, y);
+  if (teeth) p.teeth = teeth;
+  if (rpm) Object.assign(p, { motor: true, rpm });
+  p.layer = activeLayer || 1;
+  model.parts.push(p);
+  return p;
+}
+function finishBuild(p) {
+  selected = p.id;
+  activeLayer = 0;
+  setTool("select");
+  inspectorPage("editPage");
+  commit();
+}
+function stack(p, kind = "gear", independent = false) {
+  if (!room(1)) return;
+  const used = new Set(
+    model.parts.filter((q) => wheel(q) && distance(p, q) < 0.01).map(layer),
+  );
+  let level = 1;
+  while (used.has(level)) level++;
+  if (level > 12) return notify("All 12 layers are occupied here.");
+  remember();
+  play(false);
+  const q = create(kind, p.x, p.y);
+  if (kind === "gear")
+    q.teeth = Math.max(8, Math.min(24, Math.floor(p.teeth / 2)));
+  q.layer = level;
+  if (!independent) {
+    if (!p.shaft) p.shaft = nextShaft();
+    q.shaft = p.shaft;
+  }
+  if (p.arm) Object.assign(q, { arm: p.arm, phase: p.phase, reach: p.reach });
+  finishBuild(q);
+  panel("inspect", true);
+}
+function nextShaft() {
+  return Math.max(0, ...model.parts.map((p) => p.shaft || 0)) + 1;
+}
+function translate(part, dx, dy) {
+  const group = assembly(
+    model.parts,
+    selection.has(part.id) ? selection : new Set([part.id]),
+  );
+  if (group.some((p) => p.locked)) return;
+  for (const p of group)
+    if (!p.a) {
+      p.x += dx;
+      p.y += dy;
+      if (p.kind === "slider") rails.set(p.id, { ...p });
+    }
+}
+function adjustBeams() {
+  const moved = new Set(assembly(model.parts, picked()).map((p) => p.id));
+  for (const l of model.parts)
+    if (l.kind === "bar" && (moved.has(l.a.id) || moved.has(l.b.id)))
+      l.length = clamp(distance(sim.anchor(l.a), sim.anchor(l.b)), 1, 10000);
+}
 function change(target, key, value) {
   if (limits[key]) {
     const [min, max] = limits[key];
     value = Number.isFinite(value) ? clamp(value, min, max) : target[key];
-    if (key === "teeth") value = Math.round(value);
+    if (["teeth", "layer"].includes(key)) value = Math.round(value);
+  }
+  if (target.locked && key !== "locked") {
+    notify("Unlock to edit this part.");
+    updateEditor();
+    return;
   }
   if (target[key] !== value) {
     remember();
-    if (key === "teeth") resizeWheel(model.parts, target, value);
+    if (["x", "y"].includes(key)) {
+      translate(
+        target,
+        key === "x" ? value - target.x : 0,
+        key === "y" ? value - target.y : 0,
+      );
+      adjustBeams();
+    } else if (key === "layer") {
+      for (const p of model.parts)
+        if (
+          p === target ||
+          (target.stage && p.stage === target.stage) ||
+          p.driver === target.id
+        )
+          p.layer = value;
+      if (activeLayer) activeLayer = value;
+    } else if (key === "teeth") resizeWheel(model.parts, target, value);
     else target[key] = value;
     commit();
   } else updateEditor();
@@ -400,7 +642,8 @@ function updateEditor() {
   $("remove").disabled = !p;
   const panel = $("editor");
   panel.replaceChildren();
-  $("title").textContent = p ? names[p.kind] + " " + p.id : "Selection";
+  $("title").textContent = p ? partName(p) : "Selection";
+  refreshControls(p);
   function info(text) {
     const note = document.createElement("p");
     note.textContent = text;
@@ -415,7 +658,7 @@ function updateEditor() {
       const el = document.createElement("input");
       el.type = "number";
       el.id = "edit-" + key;
-      el.value = fixed(p[key]);
+      el.value = fixed(p[key] ?? (key === "layer" ? 1 : 0), 4);
       const [min, max, step] = limits[key];
       Object.assign(el, { min, max, step });
       el.onchange = () => change(p, key, el.valueAsNumber);
@@ -441,16 +684,231 @@ function updateEditor() {
     );
     return;
   }
+  const row = () => {
+    const el = document.createElement("div");
+    el.className = "row";
+    panel.append(el);
+    return el;
+  };
+  const button = (parent, text, fn) => {
+    const btn = document.createElement("button");
+    btn.textContent = text;
+    btn.onclick = fn;
+    parent.append(btn);
+  };
+  const actions = row();
+  if (!p.a) button(actions, "Duplicate", copySelection);
+  button(actions, p.locked ? "Unlock" : "Lock", () =>
+    change(p, "locked", !p.locked),
+  );
+  if (p.locked) {
+    info("Unlock to edit or move this part.");
+    return;
+  }
+  if (!p.driver) fields([["layer", "Depth layer"]]);
+  if (!p.a) {
+    const tags = row();
+    const label = document.createElement("input");
+    Object.assign(label, {
+      type: "text",
+      value: p.label || "",
+      placeholder: "Part name",
+      maxLength: 36,
+    });
+    label.setAttribute("aria-label", "Part name");
+    label.onchange = () => change(p, "label", label.value.trim());
+    tags.append(label);
+    if (wheel(p) || p.kind === "mass") {
+      const color = document.createElement("input");
+      Object.assign(color, { type: "color", value: p.color || "#439ee7" });
+      color.setAttribute("aria-label", "Part colour");
+      color.onchange = () => change(p, "color", color.value);
+      tags.append(color);
+    }
+  }
   if (wheel(p)) {
-    fields([
-      ["teeth", p.kind === "gear" ? "Teeth" : "Pitch units"],
-      ["angle", "Angle (rad)"],
-    ]);
-    toggle("motor", "Motor drive");
+    const shaft = row();
+    button(shaft, "+ Gear", () => stack(p));
+    button(shaft, "+ Pulley", () => stack(p, "pulley"));
+    button(shaft, "+ Cam", () => stack(p, "cam"));
+    if (!p.arm)
+      button(row(), "+ Independent axis", () => stack(p, "gear", true));
+    info(
+      "Stack on " +
+        (p.shaft ? "shaft " + p.shaft : "this shaft") +
+        " or add an independent axis.",
+    );
+    if (p.shaft) {
+      const siblings = model.parts.filter((q) => q !== p && sameShaft(p, q));
+      const related = row();
+      for (const q of siblings)
+        button(related, "L" + layer(q) + " · " + partName(q), () =>
+          choose(q.id),
+        );
+      button(related, "Detach", () => change(p, "shaft", null));
+    }
+    const coaxial = model.parts.filter(
+      (q) =>
+        wheel(q) &&
+        q !== p &&
+        !sameShaft(p, q) &&
+        distance(p, q) < 0.01 &&
+        p.arm === q.arm,
+    );
+    if (coaxial.length) {
+      const options = document.createElement("select");
+      options.append(
+        new Option("Couple to another shaft…", ""),
+        ...coaxial.map(
+          (q) => new Option(partName(q) + " · L" + layer(q), q.id),
+        ),
+      );
+      options.setAttribute("aria-label", "Couple shaft");
+      options.onchange = () => {
+        const q = sim.byId.get(+options.value);
+        if (!q) return;
+        remember();
+        const shaft = q.shaft || nextShaft();
+        for (const other of model.parts.filter((other) => sameShaft(p, other)))
+          other.shaft = shaft;
+        q.shaft = shaft;
+        commit();
+      };
+      panel.append(options);
+    }
+    if (
+      !p.stage &&
+      !p.shaft &&
+      !model.parts.some((q) => q.arm === p.id || q.driver === p.id)
+    ) {
+      const mount = document.createElement("select");
+      mount.setAttribute("aria-label", "Shaft mount");
+      mount.append(new Option("Fixed centre", ""));
+      for (const q of model.parts)
+        if (
+          wheel(q) &&
+          q !== p &&
+          !q.arm &&
+          distance(q, p) >= 1 &&
+          distance(q, p) <= 10000
+        )
+          mount.append(new Option("Orbit " + partName(q), q.id));
+      mount.value = p.arm || "";
+      mount.onchange = () => {
+        const parent = sim.byId.get(+mount.value);
+        remember();
+        if (parent)
+          Object.assign(p, {
+            arm: parent.id,
+            reach: distance(p, parent),
+            phase: bearing(parent, p) - parent.angle,
+          });
+        else {
+          delete p.arm;
+          delete p.phase;
+          delete p.reach;
+        }
+        commit();
+        fit();
+      };
+      if (mount.options.length > 1 || p.arm) panel.append(mount);
+    }
+    if (p.stage) {
+      const carrier = sim.byId.get(p.stage);
+      const held = document.createElement("select");
+      held.setAttribute("aria-label", "Held member");
+      for (const k of ["ring", "sun", "carrier"])
+        held.append(new Option("Hold " + k, k));
+      held.value = carrier.hold;
+      held.onchange = () => {
+        const sun = sim.byId.get(carrier.sun),
+          ring = sim.byId.get(carrier.annulus);
+        const source = [sun, ring, carrier].find((q) => q.motor);
+        remember();
+        carrier.hold = held.value;
+        if (source === { sun, ring, carrier }[held.value]) {
+          source.motor = false;
+          Object.assign(held.value === "sun" ? ring : sun, {
+            motor: true,
+            rpm: source.rpm,
+            torque: source.torque,
+          });
+        }
+        commit();
+      };
+      panel.append(held);
+      const planets = model.parts.filter(
+        (q) => q.arm === carrier.id && q.planet,
+      );
+      if (planets.length) {
+        const sizes = document.createElement("div");
+        sizes.className = "fields";
+        const inputs = [
+          ["Sun teeth", sim.byId.get(carrier.sun)],
+          ["Planet teeth", planets[0]],
+        ].map(([name, q]) => {
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          Object.assign(input, {
+            type: "number",
+            min: 8,
+            max: 184,
+            value: q.teeth,
+          });
+          label.append(name, input);
+          sizes.append(label);
+          return input;
+        });
+        panel.append(sizes);
+        button(row(), "Resize planetary set", () => {
+          const next = clone(model);
+          const error = sizeStage(
+            next.parts,
+            next.parts.find((q) => q.id === carrier.id),
+            ...inputs.map((el) => el.valueAsNumber),
+          );
+          if (error) return notify(error);
+          remember();
+          model = next;
+          commit();
+          fit();
+        });
+      }
+
+      info(
+        "Planetary set · " +
+          (p.kind === "carrier" ? "Carrier" : p.teeth + " teeth") +
+          " · Delete removes the set.",
+      );
+    } else {
+      fields([
+        ["teeth", geared(p) ? "Teeth" : "Pitch units"],
+        ["angle", "Angle (rad)"],
+      ]);
+      if (p.kind === "cam") fields([["lift", "Eccentricity (mm)"]]);
+      if (
+        ["gear", "cam"].includes(p.kind) &&
+        !p.arm &&
+        !model.parts.some((q) => q.driver === p.id)
+      )
+        button(row(), p.kind === "cam" ? "+ Follower" : "+ Rack", () => {
+          if (room(1)) {
+            remember();
+            finishBuild(guided(create, p));
+          }
+        });
+    }
+    fields([["hand", "Hand (mm)"]]);
+    if (!p.planet) toggle("motor", "Motor drive");
     if (p.motor)
       fields([
         ["rpm", "Speed (rpm)"],
         ["torque", "Torque (N·m)"],
+      ]);
+    if (model.physics)
+      fields([
+        ["inertia", "Inertia (kg·m²)"],
+        ["load", "Load (N·m)"],
       ]);
     const d = sim.drives.get(p);
     if (d.powered && !p.motor) {
@@ -463,16 +921,20 @@ function updateEditor() {
       info(
         p.motor
           ? "Use negative rpm to reverse."
-          : "Unpowered wheel. Mesh gears or connect a belt to a motor.",
+          : p.stage
+            ? "Held member or unpowered stage."
+            : model.physics
+              ? "Free shaft. A spring or load can affect its speed."
+              : "Unpowered wheel. Mesh gears or connect a belt to a motor.",
       );
   } else if (p.a) {
     info(
       "Connects " +
-        names[sim.byId.get(p.a.id).kind] +
+        (names[sim.byId.get(p.a.id).kind] || "Carrier") +
         " " +
         p.a.id +
         " to " +
-        names[sim.byId.get(p.b.id).kind] +
+        (names[sim.byId.get(p.b.id).kind] || "Carrier") +
         " " +
         p.b.id +
         ".",
@@ -483,35 +945,81 @@ function updateEditor() {
         ["stiffness", "Rate (N/m)"],
       ]);
     if (p.kind === "bar") fields([["length", "Length (mm)"]]);
+    for (const endpoint of [p.a, p.b])
+      if (sim.byId.get(endpoint.id).kind === "bar") {
+        const label = document.createElement("label");
+        label.className = "toggle";
+        const input = document.createElement("input");
+        Object.assign(input, {
+          type: "number",
+          min: 0,
+          max: 100,
+          step: 0.5,
+          value: fixed(endpoint.fraction * 100),
+        });
+        input.onchange = () => {
+          if (!Number.isFinite(input.valueAsNumber)) return;
+          remember();
+          endpoint.fraction = clamp(input.valueAsNumber / 100, 0, 1);
+          if (p.kind === "bar")
+            p.length = clamp(
+              distance(sim.anchor(p.a), sim.anchor(p.b)),
+              1,
+              10000,
+            );
+          commit();
+        };
+        label.append("Beam " + endpoint.id + " (%)", input);
+        panel.append(label);
+      }
     if (p.kind === "belt") info("Open belt • Equal rim speeds");
   } else {
-    if (mobile(p)) fields([["mass", "Mass (kg)"]]);
-    if (p.kind === "slider") toggle("vertical", "Vertical guide");
-    if (p.kind === "pin")
+    if (mobile(p))
       fields([
-        ["x", "X (mm)"],
-        ["y", "Y (mm)"],
+        ["mass", "Mass (kg)"],
+        ...(p.kind === "mass" ? [["size", "Radius (mm)"]] : []),
       ]);
+    if (p.kind === "slider" && !p.driver) toggle("vertical", "Vertical guide");
+    if (p.driver) info("Driven by " + partName(sim.byId.get(p.driver)));
   }
+  if (!p.a && !p.driver && !p.arm && !p.locked)
+    fields([
+      ["x", "X (mm)"],
+      ["y", "Y (mm)"],
+    ]);
 }
-limits.angle = [-tau, tau, 0.05];
 function probe(p) {
-  if (wheel(p)) return radial(p, p.angle, radius(p) - 10);
+  if (wheel(p))
+    return p.hand
+      ? radial(p, p.angle - Math.PI / 2, p.hand)
+      : radial(p, p.angle, radius(p) - 10);
   if (p.a) return sim.anchor(p.b);
   return p;
 }
-function sample() {
-  const p = sel();
-  if (!p) return;
+function reading(p) {
   const q = probe(p);
-  let value = 0;
-  if (p.a) value = distance(sim.anchor(p.a), q);
-  else if (wheel(p)) value = sim.drives.get(p).rpm;
-  else if (mobile(p)) value = Math.hypot(p.vx, p.vy);
-  else value = p.y;
-  traceRows.push([time, q.x, q.y, value]);
+  if (p.a) return [q.x, q.y, distance(sim.anchor(p.a), q), "Span (mm)"];
+  if (wheel(p)) return [q.x, q.y, sim.drives.get(p).rpm, "Speed (rpm)"];
+  if (mobile(p)) return [q.x, q.y, Math.hypot(p.vx, p.vy), "Speed (mm/s)"];
+  return [q.x, q.y, p.y, "Y (mm)"];
+}
+function sample() {
+  const p = sel(),
+    ref = sim.byId.get(pinned);
+  if (!p) return;
+  const row = [time, ...reading(p).slice(0, 3)];
+  if (ref) row.push(...reading(ref).slice(0, 3));
+  traceRows.push(row);
   if (traceRows.length > 1800) traceRows.shift();
 }
+function pin(id) {
+  pinned = id;
+  traceRows = [];
+  sample();
+  refreshControls(sel());
+}
+$("compare").onclick = () => pin(selected);
+$("unpin").onclick = () => pin(null);
 function metrics() {
   const p = sel();
   $("csv").disabled = !p;
@@ -522,13 +1030,22 @@ function metrics() {
       const d = sim.drives.get(p);
       rows = [
         ["Pitch diameter", 2 * radius(p) + " mm"],
-        ["Speed", fixed(d.rpm) + " rpm"],
+        ["Speed", Number(d.rpm.toPrecision(5)) + " rpm"],
         [
           "Direction",
           d.rpm === 0 ? "Stopped" : d.rpm > 0 ? "Clockwise" : "Anticlockwise",
         ],
         ["Input / output", fixed(1 / Math.abs(d.ratio), 3) + " : 1"],
         ["Ideal torque", fixed(d.torque) + " N·m"],
+        ...(model.physics
+          ? [
+              ["Drive torque", fixed(d.applied || 0, 3) + " N·m"],
+              [
+                "Kinetic energy",
+                fixed(0.5 * p.inertia * ((d.rpm * tau) / 60) ** 2, 4) + " J",
+              ],
+            ]
+          : []),
       ];
       metric = "Speed (rpm)";
     } else if (p.a) {
@@ -557,6 +1074,21 @@ function metrics() {
       metric = mobile(p) ? "Speed (mm/s)" : "Y (mm)";
     }
   }
+  const ref = sim.byId.get(pinned);
+  const sameUnits = ref && p && reading(ref)[3] === metric;
+  if (ref && p) {
+    const r = reading(ref);
+    rows.push(["Pinned · " + r[3], fixed(r[2], 4)]);
+    if (wheel(p) && wheel(ref)) {
+      const a = sim.drives.get(ref),
+        b = sim.drives.get(p);
+      if (a.root === b.root)
+        rows.push([
+          "Pinned / selected",
+          Number((a.ratio / b.ratio).toPrecision(5)) + " : 1",
+        ]);
+    }
+  }
   $("metric").textContent = metric;
   $("readout").replaceChildren(
     ...rows.flatMap(([k, v]) => {
@@ -571,7 +1103,9 @@ function metrics() {
   plot.clearRect(0, 0, 520, 128);
   const data = traceRows.slice(-150);
   if (!data.length) return;
-  const values = data.map((row) => row[3]);
+  const values = data.flatMap((row) =>
+    sameUnits ? [row[3], row[6]] : [row[3]],
+  );
   const min = Math.min(0, ...values),
     max = Math.max(0, ...values);
   const y = (value) =>
@@ -583,6 +1117,12 @@ function metrics() {
   plot.lineTo(520, y(0));
   plot.stroke();
   plot.lineWidth = 4;
+  if (sameUnits) {
+    plot.strokeStyle = "#d6740c";
+    plot.beginPath();
+    for (const row of data) plot.lineTo(520 - (time - row[0]) * 104, y(row[6]));
+    plot.stroke();
+  }
   plot.strokeStyle = "#2062d8";
   plot.beginPath();
   data.forEach(([t, x, yPos, v]) => plot.lineTo(520 - (time - t) * 104, y(v)));
@@ -607,45 +1147,92 @@ function segmentDistance(q, a, b) {
 }
 function hitPart(q, bodiesOnly = false) {
   const range = Math.max(14, 10 / view.z);
-  const reversed = [...model.parts].reverse();
-  for (const p of reversed)
-    if (
-      !p.a &&
-      !wheel(p) &&
-      distance(q, p) < (p.kind === "slider" ? Math.max(36, range) : range)
-    )
-      return p;
-  if (!bodiesOnly)
+  const ordered = model.parts
+    .filter(visible)
+    .sort((a, b) => layer(a) - layer(b))
+    .reverse();
+  for (const level of new Set(ordered.map(layer))) {
+    const reversed = ordered.filter((p) => layer(p) === level);
+    for (const p of reversed) {
+      if (
+        p.driver &&
+        !p.vertical &&
+        Math.abs(q.x - p.x) <= 60 * Math.PI &&
+        Math.abs(q.y - p.y + 10) < 24
+      )
+        return p;
+    }
     for (const p of reversed)
-      if (p.a) {
-        const a = sim.anchor(p.a),
-          b = sim.anchor(p.b);
-        if (p.kind === "belt") {
-          const first = sim.byId.get(p.a.id),
-            last = sim.byId.get(p.b.id);
-          const direction = bearing(a, b);
-          const spread = Math.acos(
-            clamp(
-              (radius(first) - radius(last)) / (distance(a, b) || 1),
-              -1,
-              1,
-            ),
-          );
-          for (const t of [direction + spread, direction - spread]) {
-            if (
-              segmentDistance(
-                q,
-                radial(a, t, radius(first)),
-                radial(b, t, radius(last)),
-              ) < range
-            )
-              return p;
-          }
-        } else if (segmentDistance(q, a, b) < range) return p;
-      }
-  return reversed.find((p) => wheel(p) && distance(p, q) <= radius(p) + 5);
+      if (
+        !p.a &&
+        !wheel(p) &&
+        distance(q, p) < Math.max(range, p.kind === "slider" ? 36 : p.size || 0)
+      )
+        return p;
+    if (!bodiesOnly)
+      for (const p of reversed)
+        if (p.a) {
+          const a = sim.anchor(p.a),
+            b = sim.anchor(p.b);
+          if (p.kind === "belt") {
+            const first = sim.byId.get(p.a.id),
+              last = sim.byId.get(p.b.id);
+            const direction = bearing(a, b);
+            const spread = Math.acos(
+              clamp(
+                (radius(first) - radius(last)) / (distance(a, b) || 1),
+                -1,
+                1,
+              ),
+            );
+            for (const t of [direction + spread, direction - spread]) {
+              if (
+                segmentDistance(
+                  q,
+                  radial(a, t, radius(first)),
+                  radial(b, t, radius(last)),
+                ) < range
+              )
+                return p;
+            }
+          } else if (segmentDistance(q, a, b) < range) return p;
+        }
+    const hit = reversed.find((p) => {
+      if (!wheel(p)) return false;
+      if (p.kind === "ring")
+        return Math.abs(distance(p, q) - radius(p) - 6) < Math.max(16, range);
+      if (p.kind === "carrier")
+        return (
+          distance(p, q) < range ||
+          model.parts.some(
+            (planet) =>
+              planet.arm === p.id &&
+              segmentDistance(q, p, planet) < range &&
+              distance(q, planet) > radius(planet),
+          )
+        );
+      if (p.kind === "cam")
+        return distance(q, radial(p, p.angle, p.lift)) <= radius(p);
+      return distance(p, q) <= radius(p) + 5;
+    });
+    if (hit) return hit;
+  }
 }
 function pickAnchor(q) {
+  if (tool === "bar" || tool === "spring") {
+    for (const beam of model.parts.filter(
+      (p) => p.kind === "bar" && visible(p),
+    )) {
+      if (sim.byId.get(beam.a.id).a || sim.byId.get(beam.b.id).a) continue;
+      const a = sim.anchor(beam.a),
+        b = sim.anchor(beam.b);
+      if (segmentDistance(q, a, b) > Math.max(13, 9 / view.z)) continue;
+      const f =
+        ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) /
+        Math.max(1, distance(a, b) ** 2);
+      if (f > 0.06 && f < 0.94) return { id: beam.id, fraction: f, angle: 0 };
+    }
+  }
   const p = hitPart(q, true);
   if (!p || (tool === "belt" && !wheel(p))) return;
   let fraction = 0,
@@ -661,13 +1248,29 @@ function pickAnchor(q) {
   return { id: p.id, fraction, angle };
 }
 function snap(p, q) {
+  if ($("snapGrid").checked) {
+    q.x = Math.round(q.x / 25) * 25;
+    q.y = Math.round(q.y / 25) * 25;
+  }
   Object.assign(p, { x: q.x, y: q.y });
-  if (p.kind !== "gear") return;
+  if (!geared(p) || selection.size > 1 || p.stage) return;
   let best = clamp(24 / view.z, 12, 44),
     candidate;
   for (const other of model.parts) {
-    if (other === p || other.kind !== "gear") continue;
-    const desired = radius(other) + radius(p);
+    if (
+      other.id === p.id ||
+      !geared(other) ||
+      other.arm ||
+      sameShaft(other, p) ||
+      layer(other) !== layer(p)
+    )
+      continue;
+    if (
+      (other.kind === "ring" && other.teeth <= p.teeth) ||
+      (p.kind === "ring" && p.teeth <= other.teeth)
+    )
+      continue;
+    const desired = spacing(other, p);
     const gap = Math.abs(distance(q, other) - desired);
     if (gap < best) {
       best = gap;
@@ -682,6 +1285,7 @@ function snap(p, q) {
 }
 function add(p) {
   remember();
+  p.layer = activeLayer || p.layer || 1;
   model.parts.push(p);
   selected = p.id;
   commit();
@@ -732,13 +1336,29 @@ function beginDrag(event) {
     drag = { kind: "ruler" };
     return;
   }
-  if (tool === "select") {
+  if (tool === "select" || tool === "multi") {
     const part = hitPart(q);
-    if (part) choose(part.id);
-    if (part?.a) return;
+    if (event.shiftKey && tool === "select") {
+      setTool("multi");
+      if (selected) selection.add(selected);
+    }
+    const deselect = tool === "multi" && part && selection.has(part.id);
+    if (part) {
+      if (tool === "multi") selection.add(part.id);
+      choose(part.id);
+      selectionUI();
+    }
+    if (part?.a || part?.driver || part?.locked || part?.arm) {
+      if (deselect) {
+        selection.delete(part.id);
+        selectionUI();
+      }
+      return;
+    }
     drag = part
       ? {
           kind: "part",
+          deselect,
           part,
           dx: part.x - q.x,
           dy: part.y - q.y,
@@ -751,6 +1371,41 @@ function beginDrag(event) {
   if (model.parts.length >= 200) {
     notify("Project limit reached (200 parts).");
     return;
+  }
+  if ($("snapGrid").checked && ["planetary", "cam"].includes(tool)) {
+    q.x = Math.round(q.x / 25) * 25;
+    q.y = Math.round(q.y / 25) * 25;
+  }
+  if (tool === "shaft") {
+    const p = hitPart(q, true);
+    if (!p || !wheel(p) || p.locked)
+      return notify("Choose an unlocked wheel to stack.");
+    return stack(p);
+  }
+  if (["rack", "cam", "planetary"].includes(tool)) {
+    const existing = tool === "rack" && hitPart(q, true);
+    if (
+      existing &&
+      (existing.kind !== "gear" ||
+        existing.arm ||
+        model.parts.some((p) => p.driver === existing.id))
+    )
+      return notify("Choose a fixed-axis gear without a rack.");
+    if (!room(tool === "planetary" ? 6 : existing ? 1 : 2)) return;
+    remember();
+    if (tool === "planetary")
+      return finishBuild(planetary(create, q.x, q.y, activeLayer || 1));
+    const driver =
+      existing ||
+      create(
+        tool === "cam" ? "cam" : "gear",
+        q.x,
+        q.y,
+        tool === "cam" ? 32 : 24,
+        tool === "cam" ? 30 : 4,
+      );
+    guided(create, driver);
+    return finishBuild(driver);
   }
   if (["bar", "spring", "belt"].includes(tool)) {
     const anchor = pickAnchor(q);
@@ -773,8 +1428,18 @@ function beginDrag(event) {
       notify("Move the attachments apart.");
       return;
     }
-    if (tool !== "belt" && ![a, b].some((x) => mobile(sim.byId.get(x.id)))) {
-      notify("Attach a rod or spring to at least one free joint or slider.");
+    if (
+      tool !== "belt" &&
+      ![a, b].some((x) => {
+        const p = sim.byId.get(x.id);
+        return (
+          (mobile(p) && !p.driver) ||
+          p.kind === "bar" ||
+          (tool === "spring" && (p.driver || (wheel(p) && x.fraction > 0)))
+        );
+      })
+    ) {
+      notify("Choose a moving attachment, such as a joint or slider.");
       return;
     }
     add(connect(tool, nextId(), a, b));
@@ -782,6 +1447,7 @@ function beginDrag(event) {
   }
   const p = body(tool === "motor" ? "gear" : tool, nextId(), q.x, q.y);
   if (tool === "motor") p.motor = true;
+  p.layer = activeLayer || 1;
   snap(p, q);
   add(p);
 }
@@ -797,9 +1463,14 @@ board.addEventListener("pointermove", (event) => {
     }
     touches.set(event.pointerId, event);
     if (touchStart) {
-      if (Math.hypot(event.clientX - touchStart.clientX,
-        event.clientY - touchStart.clientY) < 6) return;
-      if (tool !== "select" && tool !== "ruler") return;
+      if (
+        Math.hypot(
+          event.clientX - touchStart.clientX,
+          event.clientY - touchStart.clientY,
+        ) < 6
+      )
+        return;
+      if (!["select", "ruler", "multi"].includes(tool)) return;
       beginDrag(touchStart);
       touchStart = null;
     }
@@ -824,22 +1495,19 @@ board.addEventListener("pointermove", (event) => {
     }
     const part = drag.part;
     const dest = { x: q.x + drag.dx, y: q.y + drag.dy };
-    drag.snap = snap(part, dest);
-    if (part.kind === "slider") rails.set(part.id, { ...part });
+    const ghost = { ...part };
+    drag.snap = snap(ghost, dest);
+    translate(part, ghost.x - part.x, ghost.y - part.y);
   }
 });
 function endDrag() {
   if (!drag) return;
+  if (drag.deselect && !drag.moved) {
+    selection.delete(drag.part.id);
+    selectionUI();
+  }
   if (drag.moved) {
-    // Moving a joint in design mode redefines the lengths of its attached rods.
-    for (const l of model.parts) {
-      if (
-        l.kind === "bar" &&
-        (l.a.id === drag.part.id || l.b.id === drag.part.id)
-      ) {
-        l.length = clamp(distance(sim.anchor(l.a), sim.anchor(l.b)), 1, 10000);
-      }
-    }
+    adjustBeams();
     commit();
   }
   drag = null;
@@ -878,7 +1546,6 @@ function advance() {
   return true;
 }
 function draw() {
-  const w = view.w;
   render(ctx, {
     view,
     model,
@@ -893,6 +1560,12 @@ function draw() {
     measurement,
     drag,
     rails,
+    activeLayer,
+    selection,
+    time,
+    flow: $("flow").checked,
+    vectors: $("vectors").checked,
+    compare: !!pinned,
   });
 }
 let lastReadout = 0;
@@ -918,6 +1591,10 @@ function loop(now) {
     $("scale").style.width = scale * view.z + "px";
     $("scale").textContent = scale + " mm";
     let warning = [...sim.warnings].join(" ");
+    if (!warning && model.parts.some((p) => p.atEnd))
+      warning = "Rack at end of travel · reverse the motor.";
+    if (!warning && [...sim.drives.values()].some((d) => d.stalled))
+      warning = "Stalled · reduce the load or increase motor torque.";
     if (
       sim.rods.some(
         ({ link }) =>
@@ -929,7 +1606,7 @@ function loop(now) {
       warning = "Rod length mismatch. Check joint positions and constraints.";
     }
     $("alert").textContent = now < noticeUntil ? notice : warning;
-    if (!$("inspector").hidden) metrics();
+    if (!$("inspector").hidden && !$("measurePage").hidden) metrics();
   }
   requestAnimationFrame(loop);
 }
@@ -940,87 +1617,51 @@ function download(blob, file) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-function validate({ parts, gravity, drag }) {
-  const check = (value) => {
-    if (!value) throw Error("Invalid project");
-  };
-  const valid = (key, value) =>
-    Number.isFinite(value) &&
-    value >= limits[key][0] &&
-    value <= limits[key][1];
-  check(
-    Array.isArray(parts) &&
-      parts.length <= 200 &&
-      valid("gravity", gravity) &&
-      valid("drag", drag),
-  );
-  const ids = new Set();
-  const result = [];
-  for (const p of parts) {
-    const { kind, id } = p;
-    check(Number.isInteger(id) && id > 0 && id < 1e9 && !ids.has(id));
-    ids.add(id);
-    if (!["gear", "pulley", "pin", "mass", "slider"].includes(kind)) continue;
-    check(valid("x", p.x) && valid("y", p.y));
-    const copy = body(kind, id, p.x, p.y);
-    if (wheel(copy)) {
-      check(
-        valid("teeth", p.teeth) &&
-          Number.isInteger(p.teeth) &&
-          valid("rpm", p.rpm) &&
-          valid("torque", p.torque) &&
-          Number.isFinite(p.angle),
-      );
-      Object.assign(copy, {
-        teeth: p.teeth,
-        rpm: p.rpm,
-        torque: p.torque,
-        angle: p.angle % tau,
-        motor: !!p.motor,
-      });
-    }
-    if (mobile(copy)) {
-      check(valid("mass", p.mass));
-      copy.mass = p.mass;
-      copy.vertical = !!p.vertical;
-    }
-    result.push(copy);
-  }
-  for (const p of parts) {
-    if (result.some((el) => el.id === p.id)) continue;
-    check(["bar", "spring", "belt"].includes(p.kind));
-    const ends = [p.a, p.b].map((a) => {
-      const base = result.find((x) => x.id === a.id);
-      check(
-        base &&
-          !base.a &&
-          Number.isFinite(a.angle) &&
-          Number.isFinite(a.fraction) &&
-          a.fraction >= 0 &&
-          a.fraction <= 1,
-      );
-      if (p.kind === "belt") check(wheel(base) && a.fraction === 0);
-      return { id: base.id, angle: a.angle, fraction: a.fraction };
-    });
-    check(
-      ends[0].id !== ends[1].id &&
-        valid("length", p.length) &&
-        valid("stiffness", p.stiffness),
-    );
-    result.push({
-      id: p.id,
-      kind: p.kind,
-      a: ends[0],
-      b: ends[1],
-      length: p.length,
-      stiffness: p.stiffness,
-    });
-  }
-  return { parts: result, drag, gravity };
+$("blank").onclick = () => chooseExample("empty");
+try {
+  $("restore").disabled = !localStorage.getItem(storageKey);
+} catch {
+  $("restore").disabled = true;
 }
+$("restore").onclick = () => {
+  try {
+    const data = validate(JSON.parse(localStorage.getItem(storageKey)));
+    remember();
+    load({ model: data, selected: data.parts[0]?.id });
+    notify("Autosave restored.");
+  } catch {
+    notify("No usable autosave found.");
+  }
+};
+$("share").onclick = async () => {
+  try {
+    const hash = await shareHash(design);
+    $("url").value = location.href.split("#")[0] + hash;
+    $("copyLink").textContent = "Copy link";
+    $("sharing").showModal();
+    $("url").select();
+  } catch {
+    notify("Cannot create a link here. Use File → Save.");
+  }
+};
+$("copyLink").onclick = async () => {
+  $("url").select();
+  try {
+    await navigator.clipboard.writeText($("url").value);
+    $("copyLink").textContent = "Copied";
+  } catch {
+    $("copyLink").textContent = "Select and copy";
+  }
+};
+$("closeLink").onclick = () => $("sharing").close();
 $("csv").onclick = () => {
   const rows = traceRows.map((row) => row.map((x) => x.toFixed(5)).join(","));
-  rows.unshift("time_s,x_mm,y_mm," + $("metric").textContent);
+  const ref = sim.byId.get(pinned);
+  rows.unshift(
+    "time_s,x_mm,y_mm," +
+      reading(sel())[3] +
+      (ref ? ",pinned_x_mm,pinned_y_mm,pinned_" + reading(ref)[3] : ""),
+  );
   download(
     new Blob([rows.join("\n")], { type: "text/csv" }),
     "part-" + selected + ".csv",
@@ -1063,7 +1704,10 @@ $("step").onclick = () => {
 };
 $("reset").onclick = reset;
 $("fit").onclick = fit;
-for (const [id, factor] of [["minus", 1 / 1.3], ["plus", 1.3]]) {
+for (const [id, factor] of [
+  ["minus", 1 / 1.3],
+  ["plus", 1.3],
+]) {
   $(id).onclick = () => {
     autoFit = false;
     view.z = zoom(view.z * factor);
@@ -1076,16 +1720,23 @@ function chooseExample(name) {
   load(example(name));
   play(name !== "empty");
 }
-$("example").onchange = (e) => chooseExample(e.target.value);
+library(chooseExample);
 $("next").onclick = () => {
   const index = choices.findIndex(([key]) => key === currentExample);
   chooseExample(choices[(index + 1) % choices.length][0]);
 };
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input,select,textarea") || drag || e.altKey) return;
+  if (
+    e.target.closest("dialog") ||
+    e.target.matches("input,select,textarea") ||
+    drag ||
+    e.altKey
+  )
+    return;
   const key = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
-    if (key === "z") $(e.shiftKey ? "redo" : "undo").click();
+    if (key === "d") copySelection();
+    else if (key === "z") $(e.shiftKey ? "redo" : "undo").click();
     else if (key === "y") $("redo").click();
     else if (key === "s") $("save").click();
     else return;
@@ -1093,7 +1744,10 @@ document.addEventListener("keydown", (e) => {
   else if (key === "escape") {
     if (!$("tools").hidden || !$("actions").hidden) closeMenus();
     else if (compact.matches && !$("inspector").hidden) panel("inspect", false);
-    else if (root.classList.contains("focus-mode") && !document.fullscreenElement)
+    else if (
+      root.classList.contains("focus-mode") &&
+      !document.fullscreenElement
+    )
       fullscreenUI(false);
     else setTool("select");
   } else if (key === "delete" || key === "backspace") remove();
@@ -1104,7 +1758,18 @@ document.addEventListener("keydown", (e) => {
   else return;
   e.preventDefault();
 });
-load(example("press"));
+let initial = example("press");
+if (location.hash.startsWith("#machine=")) {
+  try {
+    const data = await fromHash(location.hash);
+    initial = { model: data, selected: data.parts[0]?.id };
+  } catch {
+    initial.invalid = true;
+  }
+}
+load(initial);
+if (initial.invalid) notify("Cannot open this shared design.");
+
 resize();
 new ResizeObserver(resize).observe(board);
 play(!matchMedia("(prefers-reduced-motion: reduce)").matches);
