@@ -83,7 +83,8 @@ function surface(id) {
   c.font = "11px monospace";
   return { c, w, h };
 }
-function draw() {
+function draw(fast = false) {
+  navigatorView();
   const { c, w, h } = surface("wave");
   const extent = w - left - right;
   if (extent <= 0) return;
@@ -95,7 +96,11 @@ function draw() {
       b = Math.min(input.length, Math.ceil(fromX(left + x + 1) * rate));
     let max = -1,
       min = 1;
-    for (let i = a; i < b; i++) {
+    for (
+      let i = a;
+      i < b;
+      i += fast ? Math.max(1, Math.floor((b - a) / 80)) : 1
+    ) {
       max = Math.max(max, input[i]);
       min = Math.min(min, input[i]);
     }
@@ -120,23 +125,23 @@ function draw() {
     bins[i] = Math.round((hzAt(i / H) * fft.n) / rate);
   const magnitudes = new Float32Array(fft.n / 2 + 1);
   // Reuse FFTs across adjacent columns on large screens.
-  const stride = Math.max(1, Math.ceil(extent / 1200));
-  for (let x = 0; x < extent; x++) {
-    if (x % stride === 0) {
-      fft.read(input, Math.floor(fromX(left + x) * rate) - fft.n / 2);
-      for (let i = 0; i <= bins[H]; i++) magnitudes[i] = fft.amplitude(i);
-    }
+  const stride = Math.max(1, Math.ceil(extent / (fast ? 120 : 1200)));
+  for (let x = 0; x < extent; x += stride) {
+    fft.read(input, Math.floor(fromX(left + x) * rate) - fft.n / 2);
+    for (let i = 0; i <= bins[H]; i++) magnitudes[i] = fft.amplitude(i);
     for (let y = 0; y < H; y++) {
       let value = magnitudes[bins[y]];
       for (let b = bins[y] + 1; b < bins[y + 1]; b++)
         value = Math.max(value, magnitudes[b]);
       const color =
         palette[clamp(Math.round(((90 + decibels(value)) * 255) / 90), 0, 255)];
-      const i = ((H - 1 - y) * extent + x) * 4;
-      image.data[i] = color[0];
-      image.data[i + 1] = color[1];
-      image.data[i + 2] = color[2];
-      image.data[i + 3] = 255;
+      for (let dx = 0; dx < stride && x + dx < extent; dx++) {
+        const i = ((H - 1 - y) * extent + x + dx) * 4;
+        image.data[i] = color[0];
+        image.data[i + 1] = color[1];
+        image.data[i + 2] = color[2];
+        image.data[i + 3] = 255;
+      }
     }
   }
   g.putImageData(image, left, 0);
@@ -170,9 +175,10 @@ function draw() {
   shade();
 }
 function shade() {
-  const x = toX(selection.start),
-    width = toX(selection.end) - x;
+  const x = Math.max(left, toX(selection.start)),
+    width = Math.min(scope.clientWidth - right, toX(selection.end)) - x;
   for (const id of ["mark", "band"]) {
+    $(id).hidden = width <= 0;
     $(id).style.left = x + "px";
     $(id).style.width = width + "px";
   }
@@ -250,8 +256,8 @@ function measure() {
   if (!$("peaks").children.length)
     $("peaks").textContent = "No distinct tones.";
 }
-function remember() {
-  past.push({ ...selection });
+function remember(before = selection) {
+  past.push({ ...before });
   if (past.length > 80) past.shift();
   future = [];
 }
@@ -290,19 +296,157 @@ function coordinates(e) {
     hz = hzAt(clamp(1 - y / ($("spec").clientHeight - 22), 0, 1));
   return { x, y, t, hz };
 }
+const pointers = new Map();
+let pan = false,
+  gesture,
+  frame,
+  settle;
+const overview = $("overview");
+
+function navigatorView() {
+  const mini = $("mini");
+  if (mini.width !== mini.clientWidth || mini.height !== mini.clientHeight) {
+    const { c, w, h } = surface("mini");
+    c.fillStyle = "#6ca7bf";
+    for (let x = 0; x < w; x++) {
+      let peak = 0;
+      const end = ((x + 1) * input.length) / w;
+      for (let i = Math.floor((x * input.length) / w); i < end; i++)
+        peak = Math.max(peak, Math.abs(input[i]));
+      c.fillRect(x, ((1 - peak) * h) / 2, 1, Math.max(1, peak * h));
+    }
+  }
+  $("viewport").style.left = (100 * lo) / duration() + "%";
+  $("viewport").style.width = (100 * (hi - lo)) / duration() + "%";
+  $("scale").textContent = +(duration() / (hi - lo)).toFixed(1) + "×";
+  overview.setAttribute("aria-valuemax", duration() - (hi - lo));
+  overview.setAttribute("aria-valuenow", lo);
+  overview.setAttribute("aria-valuetext", time(lo) + " to " + time(hi));
+}
+
+function view(start, span) {
+  span = Math.min(duration(), span);
+  lo = clamp(start, 0, duration() - span);
+  hi = lo + span;
+  navigatorView();
+  shade();
+  if (!frame)
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      draw(true);
+    });
+  clearTimeout(settle);
+  settle = setTimeout(() => draw(), 140);
+}
+function zoomBy(
+  factor,
+  anchor = (lo + hi) / 2,
+  fraction = 0.5,
+  span = hi - lo,
+) {
+  const width = clamp(span / factor, Math.min(0.01, span), duration());
+  view(anchor - fraction * width, width);
+}
+$("plus").onclick = () => zoomBy(2);
+$("minus").onclick = () => zoomBy(0.5);
+scope.onwheel = (e) => {
+  if (locked || pointers.size) return;
+  e.preventDefault();
+  const t = coordinates(e).t;
+  if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))
+    view(
+      lo + ((e.deltaX || e.deltaY) * (hi - lo)) / scope.clientWidth,
+      hi - lo,
+    );
+  else
+    zoomBy(
+      Math.exp(-clamp(e.deltaY * (e.deltaMode ? 0.04 : 0.003), -1, 1)),
+      t,
+      (t - lo) / (hi - lo),
+    );
+};
+let grab;
+function slide(e) {
+  const x = e.clientX - overview.getBoundingClientRect().left;
+  view((x / overview.clientWidth) * duration() - grab, hi - lo);
+}
+overview.onpointerdown = (e) => {
+  if (!e.isPrimary) return;
+  overview.setPointerCapture(e.pointerId);
+  const t =
+    ((e.clientX - overview.getBoundingClientRect().left) /
+      overview.clientWidth) *
+    duration();
+  grab = t >= lo && t <= hi ? t - lo : (hi - lo) / 2;
+  slide(e);
+};
+overview.onpointermove = (e) => {
+  if (overview.hasPointerCapture(e.pointerId)) slide(e);
+};
+overview.onkeydown = (e) => {
+  if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    view(lo + (hi - lo) * (e.key === "ArrowLeft" ? -0.25 : 0.25), hi - lo);
+  }
+};
+for (const id of ["panMode", "selectMode"])
+  $(id).onclick = () => {
+    pan = id === "panMode";
+    scope.classList.toggle("pan", pan);
+    $("panMode").setAttribute("aria-pressed", pan);
+    $("selectMode").setAttribute("aria-pressed", !pan);
+  };
+function fingers() {
+  const [a, b = a] = pointers.values();
+  return {
+    x: (a.x + b.x) / 2,
+    distance: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)),
+  };
+}
+function beginPan() {
+  const { x, distance } = fingers();
+  gesture = { anchor: fromX(x), distance, span: hi - lo, x, start: lo };
+}
 scope.onpointerdown = (e) => {
-  if (locked || drag) return;
-  stop();
-  remember();
-  drag = coordinates(e);
+  if (locked || pointers.size >= 2 || e.button > 1) return;
   scope.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, coordinates(e));
+  if (pointers.size === 2 || pan || e.button === 1) {
+    if (drag) {
+      selection = drag.before;
+      drag = null;
+      refresh();
+    }
+    beginPan();
+  } else {
+    stop();
+    drag = { ...coordinates(e), before: { ...selection } };
+  }
 };
 scope.onpointermove = (e) => {
   const pos = coordinates(e);
   $("probe").textContent =
     time(pos.t) +
     (pos.y >= 0 ? " · " + Math.round(pos.hz) + " Hz · " + note(pos.hz) : "");
-  if (!drag) return;
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, pos);
+  if (gesture) {
+    const { x, distance } = fingers();
+    const extent = scope.clientWidth - left - right;
+    if (pointers.size === 1)
+      view(
+        gesture.start + ((gesture.x - x) * gesture.span) / extent,
+        gesture.span,
+      );
+    else
+      zoomBy(
+        distance / gesture.distance,
+        gesture.anchor,
+        clamp((x - left) / extent, 0, 1),
+        gesture.span,
+      );
+    return;
+  }
   const a = Math.min(pos.t, drag.t),
     b = Math.max(pos.t, drag.t);
   if (b - a > 1 / rate) {
@@ -316,21 +460,29 @@ scope.onpointermove = (e) => {
   }
   refresh();
 };
-scope.onpointerup = (e) => {
-  if (!drag) return;
-  const pos = coordinates(e);
-  if (Math.abs(pos.x - drag.x) < 3) {
-    selection.start = Math.min(hi - 1 / rate, pos.t);
-    selection.end = hi;
-  }
-  drag = null;
-  measure();
-  status("Selection updated. Listen with Play region.");
-};
-scope.onpointercancel = () => {
-  drag = null;
-  measure();
-};
+scope.onpointerup =
+  scope.onpointercancel =
+  scope.onlostpointercapture =
+    (e) => {
+      if (!pointers.delete(e.pointerId)) return;
+      if (gesture) {
+        if (pointers.size) beginPan();
+        else gesture = null;
+        return;
+      }
+      if (e.type !== "pointerup") selection = drag.before;
+      else {
+        remember(drag.before);
+        const pos = coordinates(e);
+        if (Math.abs(pos.x - drag.x) < 3) {
+          selection.start = Math.min(hi - 1 / rate, pos.t);
+          selection.end = hi;
+        }
+        status("Selection updated. Listen with Play region.");
+      }
+      drag = null;
+      measure();
+    };
 $("all").onclick = () =>
   edit({ start: 0, end: duration(), mode: "raw", low: 0, high: rate / 2 });
 $("zoom").onclick = () => {
@@ -410,6 +562,9 @@ function activate(index, reset = false) {
   $("channel").disabled = item.buffer.numberOfChannels < 2;
   if (reset || $("channel").disabled) $("channel").value = "mid";
   input = channelData(item.buffer, $("channel").value);
+  $("mini").width = 0;
+  item.marks ??= [];
+  listMarks();
   noise = null;
   past = [];
   future = [];
@@ -497,6 +652,7 @@ document.ondrop = (e) => {
 
 function stop() {
   if (player) {
+    $("timer").textContent = time(selection.start);
     player.onended = null;
     player.stop();
     player.disconnect();
@@ -504,16 +660,21 @@ function stop() {
   }
   cancelAnimationFrame(raf);
   $("cursor").style.display = "none";
+  $("play").classList.remove("stop");
   $("play").textContent = "Play region";
   $("dry").textContent = "Play original";
 }
 function moveCursor() {
   if (!player) return;
   const t =
-    selection.start + ((context.currentTime - epoch) % player.buffer.duration);
-  $("timer").textContent = time(t);
-  $("cursor").style.display = t < lo || t > hi ? "none" : "block";
-  $("cursor").style.left = toX(t) + "px";
+    ((context.currentTime - epoch) * player.playbackRate.value) %
+    player.buffer.duration;
+  const position = $("reverse").checked
+    ? selection.end - t
+    : selection.start + t;
+  $("timer").textContent = time(position);
+  $("cursor").style.display = position < lo || position > hi ? "none" : "block";
+  $("cursor").style.left = toX(position) + "px";
   raf = requestAnimationFrame(moveCursor);
 }
 async function render(dry) {
@@ -542,6 +703,8 @@ async function listen(dry) {
     const buffer = ac.createBuffer(1, samples.length, rate);
     buffer.copyToChannel(samples, 0);
     player = ac.createBufferSource();
+    if ($("reverse").checked) buffer.getChannelData(0).reverse();
+    player.playbackRate.value = +$("speed").value;
     player.buffer = buffer;
     player.loop = $("loop").checked;
     player.connect(ac.destination);
@@ -552,6 +715,7 @@ async function listen(dry) {
     epoch = ac.currentTime;
     playing = dry;
     player.start();
+    $("play").classList.toggle("stop", !dry);
     $(dry ? "dry" : "play").textContent = "Stop";
     status(
       dry
@@ -629,4 +793,166 @@ new ResizeObserver(() => {
   clearTimeout(timer);
   timer = setTimeout(draw, 90);
 }).observe(scope);
+
+$("speed").onchange = () => {
+  if (!player) return;
+  const now = context.currentTime;
+  epoch = now - ((now - epoch) * player.playbackRate.value) / +$("speed").value;
+  player.playbackRate.value = +$("speed").value;
+};
+$("reverse").onchange = stop;
+$("preset").onchange = () => {
+  if (!$("preset").value) return;
+  const [low, high, mode] = $("preset").value.split(",");
+  edit({ low: +low, high: Math.min(rate / 2, +high), mode });
+  $("preset").value = "";
+};
+function listMarks() {
+  const saved = $("saved");
+  saved.replaceChildren(new Option("Saved regions", ""));
+  files[active].marks.forEach(({ start, end }, i) =>
+    saved.add(new Option(i + 1 + " · " + time(start) + " – " + time(end), i)),
+  );
+  $("forget").disabled = true;
+  saved.disabled = saved.options.length === 1;
+}
+$("bookmark").onclick = () => {
+  const { start, end, low, high, mode } = selection;
+  const marks = files[active].marks;
+  marks.push({ start, end, low, high, mode });
+  listMarks();
+  $("saved").value = marks.length - 1;
+  $("forget").disabled = false;
+};
+$("saved").onchange = () => {
+  const id = $("saved").value;
+  $("forget").disabled = !id;
+  if (id) {
+    edit(files[active].marks[id]);
+    $("zoom").click();
+  }
+};
+$("forget").onclick = () => {
+  const id = $("saved").value;
+  if (id) files[active].marks.splice(+id, 1);
+  listMarks();
+  $("forget").disabled = true;
+};
+
+const dialog = $("capture"),
+  preview = $("preview");
+let take;
+function release(session) {
+  clearInterval(session.interval);
+  session.stream?.getTracks().forEach((track) => track.stop());
+  session.source?.disconnect();
+}
+function closeCapture() {
+  const session = take;
+  if (!session) return;
+  take = null;
+  if (session.recorder?.state === "recording") session.recorder.stop();
+  release(session);
+  preview.pause();
+  if (session.url) URL.revokeObjectURL(session.url);
+  preview.removeAttribute("src");
+  preview.load();
+  dialog.close();
+  lock(false);
+}
+dialog.oncancel = $("discard").onclick = closeCapture;
+window.addEventListener("pagehide", closeCapture);
+$("finish").onclick = () => {
+  $("finish").disabled = true;
+  if (take.recorder.state === "recording") take.recorder.stop();
+  release(take);
+};
+for (const [index, id] of ["useA", "useB"].entries())
+  $(id).onclick = () => {
+    const file = take.file;
+    closeCapture();
+    load(file, index);
+  };
+$("record").onclick = async () => {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    status(
+      "Recording requires HTTPS or localhost and a browser with microphone support.",
+    );
+    return;
+  }
+  stop();
+  lock(true);
+  const session = (take = {});
+  const message = $("micStatus");
+  message.textContent = "Waiting for microphone access…";
+  $("finish").hidden = false;
+  $("finish").disabled = true;
+  $("meter").value = 0;
+  $("meter").hidden = false;
+  preview.hidden = $("useA").hidden = $("useB").hidden = true;
+  dialog.showModal();
+  function fail(error) {
+    release(session);
+    if (take !== session) return;
+    $("finish").hidden = $("meter").hidden = true;
+    message.textContent =
+      error.name === "NotAllowedError"
+        ? "Microphone blocked. Allow access in site settings and try again."
+        : "Recording failed. Check your microphone. " + error.message;
+  }
+  try {
+    const ac = audio();
+    await ac.resume();
+    if (take !== session) return;
+    const stream = (session.stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    }));
+    if (take !== session) return release(session);
+    const recorder = (session.recorder = new MediaRecorder(stream));
+    const source = (session.source = ac.createMediaStreamSource(stream));
+    const analyser = ac.createAnalyser();
+    source.connect(analyser);
+    const data = new Float32Array(analyser.fftSize);
+    const chunks = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+    };
+    recorder.onerror = (e) => {
+      recorder.onstop = null;
+      fail(e.error);
+    };
+    recorder.onstop = () => {
+      release(session);
+      if (take !== session) return;
+      if (!chunks.length) return fail(Error("No audio received."));
+      session.file = new File(
+        chunks,
+        "Microphone · " + new Date().toLocaleTimeString(),
+        { type: chunks[0].type },
+      );
+      preview.src = session.url = URL.createObjectURL(session.file);
+      $("finish").hidden = $("meter").hidden = true;
+      preview.hidden = $("useA").hidden = $("useB").hidden = false;
+      $("useB").textContent = files[1] ? "Replace B" : "Use as B";
+      message.textContent = "Review your take and choose a track.";
+    };
+    recorder.start(1000);
+    $("finish").disabled = false;
+    const start = performance.now();
+    session.interval = setInterval(() => {
+      analyser.getFloatTimeDomainData(data);
+      $("meter").value = stats(data).peak;
+      const elapsed = (performance.now() - start) / 1000;
+      message.textContent = "Recording · " + elapsed.toFixed(1) + " s / 599 s";
+      if (elapsed >= 599) $("finish").click();
+    }, 80);
+  } catch (error) {
+    fail(error);
+  }
+};
+
 example();
