@@ -113,6 +113,39 @@ test("Changing gear size preserves meshing and changes the output speed", () => 
   near(updated.drives.get(out).rpm, (motor.rpm * motor.teeth) / 36);
 });
 
+test("Gallery entries have unique keys, titles and an experiment", () => {
+  const entries = Object.values(gallery).flat();
+  assert.equal(new Set(entries.map(([key]) => key)).size, entries.length);
+  assert.equal(new Set(entries.map(([, title]) => title)).size, entries.length);
+  for (const [key, title, tip] of entries) {
+    assert.ok(key && title.trim() && tip.trim());
+  }
+});
+
+test("Belt and gear outputs turn at equal speeds in opposite directions", () => {
+  const { model } = example("lanes");
+  const { drives } = assemble(model);
+  const outputs = [...drives.keys()].filter((wheel) => !wheel.motor);
+  assert.equal(outputs.length, 2);
+  for (const wheel of outputs)
+    near(drives.get(wheel).rpm, wheel.kind === "gear" ? -25 : 25);
+});
+
+test("Mirror pen travels vertically through a full revolution", () => {
+  const { model, selected } = example("mirror");
+  const sim = assemble(model);
+  const pen = sim.byId.get(selected);
+  const start = pen.y;
+  let travel = 0;
+  for (let i = 0; i < 2 / dt; i++) {
+    assert.ok(sim.step());
+    near(pen.x, 0, 0.01);
+    travel = Math.max(travel, Math.abs(pen.y - start));
+  }
+  assert.ok(travel > 100);
+  near(pen.y, start, 0.01);
+});
+
 test("All gallery examples run and preserve rod lengths over ten simulated seconds", () => {
   for (const [name] of Object.values(gallery).flat()) {
     const { model, selected } = example(name);

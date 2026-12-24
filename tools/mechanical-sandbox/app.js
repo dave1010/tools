@@ -1,3 +1,4 @@
+import { bounds } from "./workshops.js";
 import { gallery } from "./gallery.js";
 import {
   assemble,
@@ -230,6 +231,7 @@ function resize() {
 }
 // Include the sweep of long arms and the sag of the loaded span.
 const motionBounds = {
+  ...bounds,
   pendulum: [-270, -155, 270, 180],
   triple: [-410, -175, 410, 410],
   circus: [-320, -320, 320, 320],

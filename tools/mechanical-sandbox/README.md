@@ -6,13 +6,18 @@ category: Learning & Education
 
 # Mechanical Sandbox
 
-Choose from 25 editable examples or use **Next** to cycle through them. Each example includes an experiment. Undo takes you back to the previous design.
+Choose from 60 editable examples in 11 groups or use **Next** to cycle through them. Each example includes an experiment. Undo takes you back to the previous design.
 
 - Reverse the drive on the wave machine or inspect how four pistons share a radial engine crank.
 - Compare rotation speeds in a gear flower, a belt ladder and a mixed transmission.
 - Leave Trace on to watch a drawing machine sketch a knot or a drifting loop.
 - Slow down a triple pendulum or watch two swings trade energy through a spring.
 - Adjust the resonance bank motor to find which spring responds most strongly.
+- Compare belt and gear directions in **Belt versus mesh**, or follow two routes around the **Gear octagon**.
+- Watch a **Scissor jack** turn horizontal travel into lift, then compare the two piston strokes in **Twin strokes**.
+- Leave Trace on for **Mirror pen** and change one motor speed to turn a straight line into loops.
+- Try **Length race** and **Heavy versus light** to see how rod length and bob mass affect a pendulum.
+- Drag a joint in **Elastic mesh** or change the small mass in **Tuned absorber**.
 
 Choose **Blank workbench** to design a mechanism. Simulation runs locally.
 

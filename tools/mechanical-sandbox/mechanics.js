@@ -1,3 +1,5 @@
+import { builders } from "./workshops.js";
+
 // Coordinates are millimetres, time seconds, angular speed radians/second clockwise.
 export const tau = 2 * Math.PI,
   dt = 1 / 240;
@@ -244,7 +246,10 @@ export function example(name) {
       ...radial(p, angle, fraction * radius(p)),
     };
   }
-  if (name === "press") {
+  const build = builders.get(name);
+  if (build) {
+    ({ selected, gravity = 0, drag = 0.4 } = build({ add, link, tip }));
+  } else if (name === "press") {
     const drive = add("gear", -290, -5, 20, 45);
     const idler = add("gear", -200, -5 + 120, 40);
     const out = add("gear", -80, -5, 48);
