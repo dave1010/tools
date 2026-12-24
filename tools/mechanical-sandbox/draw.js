@@ -1,3 +1,4 @@
+import { trackPath, obstacle, railPart, bendHandle } from "./tracks.js";
 import { wheel, radius, tau, radial, distance, bearing } from "./mechanics.js";
 
 import { layer } from "./transmission.js";
@@ -344,6 +345,57 @@ function driveOverlay(c, p, d, z, time) {
     color,
   );
 }
+function glass(c, p) {
+  const { x, y, size: r } = p;
+  const fill = c.createRadialGradient(x - r * 0.36, y - r * 0.4, 0, x, y, r);
+  fill.addColorStop(0, "white");
+  fill.addColorStop(0.25, p.color || "#62ddff");
+  fill.addColorStop(0.84, "#215684");
+  fill.addColorStop(1, p.color || "#61dcf7");
+  disc(c, x, y, r, fill, "#effbff", 1.8);
+  disc(c, x - r * 0.32, y - r * 0.4, r * 0.18, "white");
+}
+function trackArt(c, p, s, active, z) {
+  const color = active
+    ? focus
+    : p.color ||
+      (p.kind === "bumper"
+        ? "#ff748f"
+        : p.kind === "flipper"
+          ? "#ffb74b"
+          : "#78d6f1");
+  if (p.kind === "bumper") {
+    const r = p.size;
+    disc(c, p.x, p.y, r, ink, color, 3);
+    disc(c, p.x, p.y, r * 0.78, s.flash ? "white" : color);
+    if (r > 24) {
+      disc(c, p.x, p.y, r * 0.56, "#49233d");
+      c.beginPath();
+      for (let i = 0; i < 10; i++)
+        point(
+          c,
+          radial(p, (tau * i) / 10 - tau / 4, r * (i % 2 ? 0.18 : 0.39)),
+        );
+      finish(c, s.flash ? "white" : color);
+    } else disc(c, p.x, p.y, r * 0.35, ink);
+    if (s.flash)
+      disc(c, p.x, p.y, r * (2 - s.flash * 8), null, "#ffffff99", 2 / z);
+    return;
+  }
+  const path = trackPath(p, s.angle);
+  c.beginPath();
+  for (const pt of path) point(c, pt);
+  finish(c, null, ink, p.size * 2 + 4);
+  finish(c, null, color, p.size * 2);
+  finish(c, null, p.kind === "track" ? "#2a617e" : "#bc5425", p.size * 1.1);
+  if (p.kind === "flipper") bolt(c, p, p.size / 11);
+  if (active && p.kind === "track")
+    disc(c, bendHandle(p).x, bendHandle(p).y, 7 / z, "#ffd17c", ink, 2 / z);
+  if (active)
+    for (const pt of [p, path.at(-1)])
+      disc(c, pt.x, pt.y, 6 / z, ink, focus, 2 / z);
+}
+
 export function render(
   c,
   {
@@ -402,6 +454,8 @@ export function render(
   for (const level of new Set(parts.map(layer))) {
     const plane = parts.filter((p) => layer(p) === level);
     for (const p of plane)
+      if (obstacle(p)) trackArt(c, p, sim.field.byId.get(p.id), active(p), z);
+    for (const p of plane)
       if (p.kind === "slider" && !p.driver) rail(c, rails.get(p.id) || p);
     for (const p of plane)
       if (p.arm && !p.planet) {
@@ -446,10 +500,12 @@ export function render(
           3,
         );
       }
-      if (p.kind === "mass")
+      if (obstacle(p)) continue;
+      if (p.marble) glass(c, p);
+      else if (p.kind === "mass")
         disc(c, p.x, p.y, p.size ?? 13, p.color || "#f7b767", ink, 2);
       if (!p.a && !wheel(p)) {
-        bolt(c, p);
+        if (!p.marble) bolt(c, p);
         if (active(p))
           disc(c, p.x, p.y, (p.size ?? 13) + 5, null, focus, 2 / z);
       }
@@ -498,6 +554,10 @@ export function render(
     for (const row of pts) c.lineTo(row[1], row[2]);
     finish(c, null, focus, 1.9 / z);
     disc(c, pts.at(-1)[1], pts.at(-1)[2], 3 / z, focus);
+  }
+  if (railPart({ kind: tool }) && pending) {
+    if (hover) line(c, pending, hover, focus, 4 / z);
+    disc(c, pending.x, pending.y, 6 / z, focus);
   }
   if (drag?.snap) {
     const p = drag.part;

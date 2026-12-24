@@ -200,3 +200,78 @@ test("Head-on joint collisions conserve momentum and respect depth and restituti
     near(a.vx + b.vx, 0);
   }
 });
+
+test("A fast marble stays above a thin rail and passes through a different layer", () => {
+  for (const layer of [1, 2]) {
+    const ball = body("mass", 1, 0, -12);
+    ball.size = 5;
+    ball.vy = 9600;
+    const track = body("track", 2, -100, 0);
+    Object.assign(track, { layer, dx: 200, size: 5, bounce: 0.5 });
+    const sim = assemble({ parts: [ball, track], gravity: 0, drag: 0 });
+    assert.ok(sim.step());
+    if (layer === 1) {
+      assert.ok(ball.y <= -10);
+      near(ball.vy, -4800);
+    } else near(ball.y, 28);
+  }
+});
+
+test("Switchbacks deliver a marble into the cup and a curved bowl retains all balls", () => {
+  const { model } = example("cascade");
+  const sim = assemble(model);
+  run(sim, 7);
+  const ball = model.parts.find((p) => p.marble);
+  assert.ok(ball.x > -255 && ball.x < -100 && ball.y > 360 && ball.y < 415);
+  const bowl = example("bowl").model;
+  run(assemble(bowl), 8);
+  for (const p of bowl.parts.filter((p) => p.marble))
+    assert.ok(p.y < 195 && Math.abs(p.x) < 320);
+});
+
+test("Pinball launch, bumper score, drain and second serve", () => {
+  const sim = assemble(example("pinball").model);
+  const f = sim.field;
+  run(sim, 1);
+  assert.equal(f.ready, true);
+  near(f.ball.y, f.spawn.y);
+  f.launch();
+  f.launch();
+  assert.equal(f.shots, 1);
+  run(sim, 1);
+  assert.ok(f.ball.y < 0);
+  run(sim, 7);
+  assert.ok(f.score >= 100);
+  assert.equal(f.ready, true);
+  near(f.ball.x, f.spawn.x);
+  near(f.ball.y, f.spawn.y);
+  f.launch();
+  assert.equal(f.shots, 2);
+  assert.equal(f.ready, false);
+  run(sim, 8);
+  f.launch();
+  run(sim, 8);
+  assert.ok(f.finished);
+  assert.ok(f.score >= 300);
+  f.launch();
+  assert.equal(f.shots, 1);
+  assert.equal(f.score, 0);
+  assert.equal(f.finished, false);
+});
+
+test("A flipper strikes a resting marble and releases independently", () => {
+  const paddle = body("flipper", 1, 0, 0);
+  Object.assign(paddle, { dx: 90, dy: 0 });
+  const other = body("flipper", 2, 300, 0);
+  other.dx = -90;
+  const ball = body("mass", 3, 70, -25);
+  const sim = assemble({ parts: [paddle, other, ball], gravity: 0, drag: 0 });
+  sim.field.controls.left = true;
+  run(sim, 0.08);
+  assert.ok(ball.vy < -100);
+  near(sim.field.byId.get(2).angle, 0);
+  assert.ok(sim.field.byId.get(1).angle < 0);
+  sim.field.controls.left = false;
+  run(sim, 0.2);
+  near(sim.field.byId.get(1).angle, 0);
+});

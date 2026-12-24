@@ -1,6 +1,13 @@
+import { railPart, obstacle } from "./tracks.js";
 import { body, wheel, mobile } from "./mechanics.js";
 
 export const limits = {
+  dx: [-10000, 10000, 1],
+  dy: [-10000, 10000, 1],
+  bend: [-2500, 2500, 5],
+  kick: [0, 5000, 50],
+  launch: [0, 5000, 50],
+  bounce: [0, 1, 0.05],
   teeth: [8, 200, 1],
   rpm: [-150, 150, 1],
   torque: [0, 500, 0.1],
@@ -50,7 +57,9 @@ export function validate({
     const link = ["bar", "spring", "belt"].includes(kind);
     check(
       link ||
-        ((wheel(raw) || ["pin", "mass", "slider"].includes(kind)) &&
+        ((obstacle(raw) ||
+          wheel(raw) ||
+          ["pin", "mass", "slider"].includes(kind)) &&
           valid("x", x) &&
           valid("y", y)),
     );
@@ -62,6 +71,14 @@ export function validate({
         : mobile(p)
           ? ["mass", "size"]
           : [];
+    if (kind === "mass" && raw.marble) {
+      p.marble = true;
+      fields.push("launch");
+    }
+    if (obstacle(p)) fields.push("size", "bounce");
+    if (railPart(p)) fields.push("dx", "dy");
+    if (kind === "track") fields.push("bend");
+    if (kind === "bumper") fields.push("kick");
     if (kind === "cam") fields.push("lift");
     for (const k of fields) {
       const v = raw[k] ?? p[k];

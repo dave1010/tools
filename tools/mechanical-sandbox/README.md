@@ -6,7 +6,7 @@ category: Learning & Education
 
 # Mechanical Sandbox
 
-Tap the example name to browse 74 editable designs in 12 groups. Search by mechanism, filter by group, star favourites or revisit recent designs. **Random** chooses from the current results. **Next** cycles through the whole gallery. Undo returns to the previous design.
+Tap the example name to browse 78 editable designs in 13 groups. Search by mechanism, filter by group, star favourites or revisit recent designs. **Random** chooses from the current results. **Next** cycles through the whole gallery. Undo returns to the previous design.
 
 Start with **Advanced machines** to try a compound gearbox, three-hand clock, walking beam, planetary transmission or Newton’s cradle.
 
@@ -32,6 +32,23 @@ Choose **File → Blank workbench** to design a mechanism. Simulation runs local
 - **Edit** lets you pick a part by name, even if it is hidden. Set its position in millimetres, lock it against accidental dragging or enable a 25 mm grid snap. Wheel meshing takes precedence over grid snap.
 - Choose **Select+** or Shift-click to select multiple parts. Drag the group, duplicate it or delete it. Duplicating both ends of a link copies the link too. Shafts and planetary assemblies move and duplicate together.
 - **Measure** shows live values, power flow, velocity arrows and traces. Pin a reading and select another part. Compatible units share a graph, with the pinned series in orange. Wheels in the same drive also show their signed speed ratio.
+
+## Build a marble run
+
+Try **Marbles & pinball** in the gallery. **Marble switchbacks** leads to a catch cup, **Gravity bowl** uses a single curved track and **Peg waterfall** drops three marbles through a field of pegs.
+
+1. Start with **File → Blank workbench**. Choose **Track** and drag a slope or tap its two ends. Tap again to extend from the last endpoint. Choose **Done** to finish the run.
+2. Select a section with **Move**. Drag the gold midpoint to bend it, a circular end to resize it or the rest of the track to move it. Nearby endpoints snap together. Each section remains independently editable.
+3. Place a **Ball** above the first slope and press **Run**. On an empty or track-only workbench the first ball enables gravity and joint collisions. In existing mechanisms, set gravity and joint collisions in **Physics** as needed.
+4. Use **Edit** to change ball radius, track width, bend or bounce. Try **Bumper** with zero kick for a passive peg or increase its kick speed to send the marble away.
+
+Balls use the joint solver, so they also work with springs and beams. Track sections are solid on both sides for balls and joints on their layer. They work even with joint-to-joint collisions off. Curves use short segments with rounded contacts. Motion approximates sliding discs without rotational friction.
+
+## Play Pocket pinball
+
+Choose **Pocket pinball** and press **Launch** or Enter. Hold the on-screen flippers or the left and right arrow keys. Each bumper hit scores 100 points. A drained ball returns to the launch lane. After three balls, **Play again** starts another round. **Reset** clears the score and restores the design.
+
+To build your own, draw each **Flipper** from pivot to tip. A right-pointing flipper uses the left control and a left-pointing one uses the right control. Give a ball a positive **Launch** speed in mm/s to serve it upwards. The first such ball waits for launch and returns when it falls below the lowest guide on its layer. Add a flipper on that layer for three-ball scoring. Save and share preserve the table design, not a round in progress.
 
 ## Build a drive
 
@@ -71,7 +88,7 @@ By default each driven train turns at its prescribed speed. Enable **Physics →
 
 ## Keyboard
 
-Space toggles playback when the workbench is focused. Period advances 1/30 second, R resets, F fits and Escape cancels. V moves, U selects multiple parts and K measures. G places gears, M motors, P pulleys, B belts, A pins, J joints, S sliders, L beams, T springs, I rings, Q shafts, D racks, C cams and N planetary stages. Delete removes the selection. Use Ctrl or Cmd with D to duplicate, Z to undo, Shift Z to redo and S to save.
+Space toggles playback when the workbench is focused. Period advances 1/30 second, R resets, F fits and Escape cancels. V moves, U selects multiple parts and K measures. G places gears, M motors, P pulleys, B belts, A pins, J joints, S sliders, L beams, T springs, I rings, Q shafts, D racks, C cams and N planetary stages. O places a ball, H draws a track, Y places a bumper and E draws a flipper. Delete removes the selection. Use Ctrl or Cmd with D to duplicate, Z to undo, Shift Z to redo and S to save.
 
 ## Model and limits
 

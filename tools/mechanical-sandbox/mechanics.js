@@ -1,3 +1,5 @@
+import { playfield } from "./tracks.js";
+import { runs } from "./runs.js";
 import { machines } from "./machines.js";
 import {
   wheel,
@@ -27,6 +29,12 @@ export function endpoint(p, anchor) {
 }
 export function body(kind, id, x, y) {
   const point = { id, kind, x, y, layer: 1 };
+  if (kind === "track")
+    Object.assign(point, { dx: 160, dy: 0, bend: 0, size: 7, bounce: 0.16 });
+  if (kind === "bumper")
+    Object.assign(point, { size: 32, bounce: 0.8, kick: 950 });
+  if (kind === "flipper")
+    Object.assign(point, { dx: 90, dy: 30, size: 12, bounce: 0.55 });
   if (kind === "cam") point.lift = 20;
   if (wheel(point))
     Object.assign(point, {
@@ -136,6 +144,7 @@ export function assemble(model) {
     }));
   }
   for (const edge of [...rods, ...springs]) edge.terms = weights(edge.link);
+  const field = playfield(model);
   const contacts = collisionPairs(model);
   function step() {
     for (const p of moving) {
@@ -162,8 +171,13 @@ export function assemble(model) {
       }
     }
     if (!advance(dt)) return false;
+    field?.advance(dt);
     for (const p of moving) {
       if (p.driver) continue;
+      if (field && p.kind === "mass") {
+        field.move(p, dt);
+        continue;
+      }
       if (p.kind === "mass" || !p.vertical) p.x += p.vx * dt;
       if (p.kind === "mass" || p.vertical) p.y += p.vy * dt;
     }
@@ -201,7 +215,7 @@ export function assemble(model) {
     }
     return true;
   }
-  return { byId, drives, anchor, warnings, step, gears, rods };
+  return { field, byId, drives, anchor, warnings, step, gears, rods };
 }
 
 export function example(name) {
@@ -232,7 +246,7 @@ export function example(name) {
       ...radial(p, angle, fraction * radius(p)),
     };
   }
-  const build = builders.get(name) || machines[name]?.[2];
+  const build = builders.get(name) || machines[name]?.[2] || runs[name]?.[2];
   if (build) {
     const { selected, ...options } = build({ add, link, tip });
     return {

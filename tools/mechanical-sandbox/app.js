@@ -1,3 +1,10 @@
+import {
+  obstacle,
+  railPart,
+  trackPath,
+  nearest,
+  bendHandle,
+} from "./tracks.js";
 import { bounds } from "./workshops.js";
 import { library, showExample, choices } from "./library.js";
 import {
@@ -32,6 +39,11 @@ const board = $("board"),
   ctx = board.getContext("2d");
 const view = { x: 0, y: 0, z: 1, w: 0, h: 0, dpr: 1 };
 const paths = {
+  marble: "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M6 11a6 6 0 0 1 5-5",
+  track: "M2 4q10 24 20 0M2 10q10 24 20 0",
+  flipper: "M7 21a5 5 0 1 1-3-9L18 4q5-1 3 4ZM7 16h.2",
+  bumper:
+    "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0M12 6l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z",
   ring: "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M5 9h3V6h8v3h3v6h-3v3H8v-3H5Z",
   shaft:
     "M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0M3 12a9 4 0 0 0 18 0M3 18a9 4 0 0 0 18 0M12 6v13",
@@ -78,8 +90,16 @@ const names = {
   cam: "Cam",
   planetary: "Planet",
   multi: "Select+",
+  marble: "Ball",
+  track: "Track",
+  bumper: "Bumper",
+  flipper: "Flipper",
 };
 const hints = {
+  marble: "Place a marble. Adjust its size and launch speed in Edit.",
+  track: "Drag or tap two points to draw a track.",
+  bumper: "Place a bumper. Adjust the kick in Edit.",
+  flipper: "Draw from pivot to tip. Point right for a left flipper.",
   ring: "Place an internal gear. Snap a smaller gear inside its rim.",
   shaft: "Tap a wheel to stack a second gear on its shaft.",
   rack: "Tap a gear to attach a rack, or an empty spot for a powered pair.",
@@ -100,7 +120,7 @@ const hints = {
   spring: "Select two parts to connect them with a spring.",
   ruler: "Drag between two points to measure their distance.",
 };
-const shortcut = "vgmpbajsltkiqdcnu";
+const shortcut = "vgmpbajsltkiqdcnuohye";
 function icon(key) {
   return (
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
@@ -210,6 +230,7 @@ let pinned = null,
   activeLayer = 0;
 const partName = (p) =>
   p.label ||
+  (p.marble ? "Ball " + p.id : "") ||
   (p.kind === "carrier"
     ? "Carrier"
     : p.driver
@@ -250,7 +271,10 @@ function notify(message) {
   noticeUntil = performance.now() + 3300;
 }
 function setTool(k) {
+  releasePaddles();
+  $("finishTrack").hidden = k !== "track";
   tool = k;
+  fieldControls();
   $("multi").checked = k === "multi";
   if (k !== "multi") selection.clear();
   selectionUI();
@@ -314,6 +338,15 @@ function fit() {
     -Infinity,
   ];
   for (const p of bodies) {
+    if (railPart(p)) {
+      for (const pt of trackPath(p)) {
+        left = Math.min(left, pt.x - p.size - 12);
+        right = Math.max(right, pt.x + p.size + 12);
+        top = Math.min(top, pt.y - p.size - 12);
+        bottom = Math.max(bottom, pt.y + p.size + 12);
+      }
+      continue;
+    }
     if (p.arm) {
       const parent = sim.byId.get(p.arm);
       const reach = p.reach + Math.max(p.hand || 0, radius(p)) + 20;
@@ -360,6 +393,8 @@ function historyStep(from, to) {
 }
 function rebuild() {
   sim = assemble(model);
+  releasePaddles();
+  fieldControls();
   time = frame = 0;
   traceRows = [];
   rails = new Map(
@@ -370,6 +405,15 @@ function rebuild() {
 }
 function commit(save = true) {
   pending = hover = null;
+  // Keep a live pinball launch lane in place while editing other parts.
+  const field = sim?.field;
+  if (
+    field?.ball &&
+    !field.ready &&
+    model.parts.includes(field.ball) &&
+    !picked().has(field.ball.id)
+  )
+    Object.assign(field.ball, field.spawn);
   for (const p of model.parts)
     if (mobile(p)) {
       p.vx = p.vy = 0;
@@ -718,7 +762,7 @@ function updateEditor() {
     label.setAttribute("aria-label", "Part name");
     label.onchange = () => change(p, "label", label.value.trim());
     tags.append(label);
-    if (wheel(p) || p.kind === "mass") {
+    if (wheel(p) || p.kind === "mass" || obstacle(p)) {
       const color = document.createElement("input");
       Object.assign(color, { type: "color", value: p.color || "#439ee7" });
       color.setAttribute("aria-label", "Part colour");
@@ -974,6 +1018,34 @@ function updateEditor() {
       }
     if (p.kind === "belt") info("Open belt • Equal rim speeds");
   } else {
+    if (obstacle(p)) {
+      fields([
+        ["size", railPart(p) ? "Half width (mm)" : "Radius (mm)"],
+        ["bounce", "Bounce"],
+      ]);
+      if (railPart(p))
+        fields([
+          ["dx", "Span X (mm)"],
+          ["dy", "Span Y (mm)"],
+        ]);
+      if (p.kind === "track") {
+        fields([["bend", "Bend (mm)"]]);
+        info(
+          "Drag the gold handle to bend the track or an end to change its slope.",
+        );
+      }
+      if (p.kind === "bumper") fields([["kick", "Kick (mm/s)"]]);
+      if (p.kind === "flipper")
+        info(
+          "The first point is the pivot. A right-pointing paddle uses the left control.",
+        );
+    }
+    if (p.marble) {
+      fields([["launch", "Launch (mm/s)"]]);
+      info(
+        "Zero drops immediately. A positive speed enables Launch on the first launching ball.",
+      );
+    }
     if (mobile(p))
       fields([
         ["mass", "Mass (kg)"],
@@ -1153,6 +1225,18 @@ function hitPart(q, bodiesOnly = false) {
     .reverse();
   for (const level of new Set(ordered.map(layer))) {
     const reversed = ordered.filter((p) => layer(p) === level);
+    if (!bodiesOnly) {
+      const ball = reversed.find(
+        (p) => p.kind === "mass" && distance(q, p) < Math.max(p.size, range),
+      );
+      if (ball) return ball;
+      const guide = reversed.find(
+        (p) =>
+          obstacle(p) &&
+          nearest(sim.field.byId.get(p.id).points, q).d <= p.size + range * 0.7,
+      );
+      if (guide) return guide;
+    }
     for (const p of reversed) {
       if (
         p.driver &&
@@ -1166,6 +1250,7 @@ function hitPart(q, bodiesOnly = false) {
       if (
         !p.a &&
         !wheel(p) &&
+        !obstacle(p) &&
         distance(q, p) < Math.max(range, p.kind === "slider" ? 36 : p.size || 0)
       )
         return p;
@@ -1285,6 +1370,14 @@ function snap(p, q) {
 }
 function add(p) {
   remember();
+  if (p.marble) {
+    if (model.parts.every(obstacle)) {
+      if (!model.gravity) model.gravity = 2;
+      model.physics = true;
+      model.collisions = true;
+    } else if (!model.gravity)
+      notify("Set gravity in Physics to drop the ball.");
+  }
   p.layer = activeLayer || p.layer || 1;
   model.parts.push(p);
   selected = p.id;
@@ -1326,17 +1419,152 @@ board.addEventListener("pointerdown", (event) => {
   if (touches.size === 1) touchStart = event;
   else {
     touchStart = hover = null;
-    endDrag();
+    endDrag(true);
   }
 });
+function fieldControls() {
+  const f = sim?.field;
+  const enabled = tool === "select" && !!(f?.flippers || f?.ball);
+  $("paddles").hidden = !enabled;
+  $("left").hidden = $("right").hidden = !f?.flippers;
+  $("launch").hidden = !f?.ball;
+  $("points").hidden = !enabled;
+  if (!enabled) return;
+  const count = f.shots + Number(f.ready);
+  const label = f.finished
+    ? "Final"
+    : f.round
+      ? "Ball " + count + "/3"
+      : f.ball
+        ? "Ball " + count
+        : "";
+  $("points").textContent = (label ? label + " · " : "") + f.score + " pts";
+  $("launch").disabled = !f.ready;
+  $("launch").textContent = f.finished
+    ? "Play again"
+    : f.ready
+      ? "Launch"
+      : "In play";
+}
+function fire() {
+  if (!sim.field?.ready || tool !== "select") return;
+  play(true);
+  sim.field.launch();
+  traceRows = [];
+  fieldControls();
+}
+$("launch").onclick = fire;
+function paddle(side, pressed) {
+  if (!sim?.field?.flippers || tool !== "select") return;
+  if (pressed && !running) play(true);
+  sim.field.controls[side] = pressed;
+  $(side).classList.toggle("pressed", pressed);
+}
+for (const side of ["left", "right"]) {
+  const btn = $(side);
+  btn.onpointerdown = (e) => {
+    btn.setPointerCapture(e.pointerId);
+    paddle(side, true);
+  };
+  btn.onlostpointercapture =
+    btn.onpointercancel =
+    btn.onpointerup =
+      () => paddle(side, false);
+  btn.onkeydown = (e) => {
+    if (e.key === " ") {
+      e.preventDefault();
+      paddle(side, true);
+    }
+  };
+  btn.onkeyup = (e) => {
+    if (e.key === " ") paddle(side, false);
+  };
+}
+const arrows = { ArrowLeft: "left", ArrowRight: "right" };
+document.addEventListener("keyup", (e) => {
+  if (Object.hasOwn(arrows, e.key)) paddle(arrows[e.key], false);
+});
+function releasePaddles() {
+  for (const side of ["left", "right"]) {
+    if (sim?.field) sim.field.controls[side] = false;
+    $(side).classList.remove("pressed");
+  }
+}
+window.addEventListener("blur", releasePaddles);
+$("finishTrack").onclick = () => setTool("select");
+
+function gridPoint(q, exclude) {
+  let target,
+    best = 12 / view.z;
+  for (const p of model.parts) {
+    if (
+      p === exclude ||
+      !railPart(p) ||
+      layer(p) !== (exclude?.layer || activeLayer || 1)
+    )
+      continue;
+    for (const point of [p, { x: p.x + p.dx, y: p.y + p.dy }]) {
+      const gap = distance(point, q);
+      if (gap < best) {
+        best = gap;
+        target = { x: point.x, y: point.y };
+      }
+    }
+  }
+  if (target) return target;
+  if (!$("snapGrid").checked) return q;
+  return { x: Math.round(q.x / 25) * 25, y: Math.round(q.y / 25) * 25 };
+}
+function finishRail({ start, end }) {
+  if (!end || distance(start, end) < 8) {
+    pending = start;
+    $("hint").textContent = "Choose the other end";
+    return;
+  }
+  if (!room(1)) return;
+  const p = body(tool, nextId(), start.x, start.y);
+  p.dx = end.x - start.x;
+  p.dy = end.y - start.y;
+  if (Math.max(Math.abs(p.dx), Math.abs(p.dy)) > 10000)
+    return notify("Choose a shorter track.");
+  add(p);
+  if (p.kind === "track" && room(1)) {
+    setTool("track");
+    pending = end;
+    $("hint").textContent = "Tap to extend";
+  }
+}
+
 function beginDrag(event) {
   const q = pointer(event);
+  if (railPart({ kind: tool })) {
+    const point = gridPoint(q);
+    drag = {
+      kind: "newRail",
+      start: pending || point,
+      end: pending ? point : null,
+    };
+    pending = drag.start;
+    hover = point;
+    return;
+  }
   if (tool === "ruler") {
     measurement = [q, q];
     drag = { kind: "ruler" };
     return;
   }
   if (tool === "select" || tool === "multi") {
+    const current = sel();
+    if (
+      tool === "select" &&
+      current?.kind === "track" &&
+      visible(current) &&
+      !current.locked &&
+      distance(q, bendHandle(current)) < 12 / view.z
+    ) {
+      drag = { kind: "bend", part: current, start: q };
+      return;
+    }
     const part = hitPart(q);
     if (event.shiftKey && tool === "select") {
       setTool("multi");
@@ -1354,6 +1582,20 @@ function beginDrag(event) {
         selectionUI();
       }
       return;
+    }
+    if (part && railPart(part) && tool === "select") {
+      const end = trackPath(part).at(-1);
+      const reach = Math.max(12 / view.z, part.size);
+      if (distance(q, end) < reach || distance(q, part) < reach) {
+        drag = {
+          kind: "resizeRail",
+          part,
+          start: q,
+          atEnd: distance(q, end) < distance(q, part),
+          end,
+        };
+        return;
+      }
     }
     drag = part
       ? {
@@ -1445,7 +1687,14 @@ function beginDrag(event) {
     add(connect(tool, nextId(), a, b));
     return;
   }
-  const p = body(tool === "motor" ? "gear" : tool, nextId(), q.x, q.y);
+  const p = body(
+    tool === "motor" ? "gear" : tool === "marble" ? "mass" : tool,
+    nextId(),
+    q.x,
+    q.y,
+  );
+  if (tool === "marble")
+    Object.assign(p, { marble: true, size: 18, launch: 0, color: "#65dcff" });
   if (tool === "motor") p.motor = true;
   p.layer = activeLayer || 1;
   snap(p, q);
@@ -1470,7 +1719,8 @@ board.addEventListener("pointermove", (event) => {
         ) < 6
       )
         return;
-      if (!["select", "ruler", "multi"].includes(tool)) return;
+      if (!["select", "ruler", "multi", "track", "flipper"].includes(tool))
+        return;
       beginDrag(touchStart);
       touchStart = null;
     }
@@ -1478,7 +1728,13 @@ board.addEventListener("pointermove", (event) => {
   }
   const q = pointer(event);
   if (!drag) {
-    hover = { ...q, anchor: pickAnchor(q) };
+    hover = railPart({ kind: tool })
+      ? gridPoint(q)
+      : { ...q, anchor: pickAnchor(q) };
+    return;
+  }
+  if (drag.kind === "newRail") {
+    drag.end = hover = gridPoint(q);
     return;
   }
   if (drag.kind === "pan") {
@@ -1494,14 +1750,45 @@ board.addEventListener("pointermove", (event) => {
       drag.moved = true;
     }
     const part = drag.part;
+    if (drag.kind === "bend") {
+      const offset =
+        ((q.y - part.y) * part.dx - (q.x - part.x) * part.dy) /
+        (Math.hypot(part.dx, part.dy) || 1);
+      part.bend =
+        Math.abs(offset) < 4 / view.z ? 0 : clamp(offset, -2500, 2500);
+      return;
+    }
+    if (drag.kind === "resizeRail") {
+      const pt = gridPoint(q, part);
+      const end = drag.atEnd ? pt : drag.end;
+      const start = drag.atEnd ? part : pt;
+      if (
+        distance(start, end) >= 8 &&
+        Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y)) <= 10000
+      )
+        Object.assign(part, {
+          x: start.x,
+          y: start.y,
+          dx: end.x - start.x,
+          dy: end.y - start.y,
+        });
+      return;
+    }
     const dest = { x: q.x + drag.dx, y: q.y + drag.dy };
     const ghost = { ...part };
     drag.snap = snap(ghost, dest);
     translate(part, ghost.x - part.x, ghost.y - part.y);
   }
 });
-function endDrag() {
+function endDrag(cancel = false) {
   if (!drag) return;
+  if (drag.kind === "newRail") {
+    const rail = drag;
+    drag = null;
+    if (!cancel) finishRail(rail);
+    else pending = hover = null;
+    return;
+  }
   if (drag.deselect && !drag.moved) {
     selection.delete(drag.part.id);
     selectionUI();
@@ -1518,7 +1805,7 @@ function finishPointer(event) {
     if (touchStart && event.type === "pointerup") beginDrag(event);
     touchStart = null;
   }
-  endDrag();
+  endDrag(event.type !== "pointerup");
 }
 for (const type of ["lostpointercapture", "pointerup", "pointercancel"])
   board.addEventListener(type, finishPointer);
@@ -1535,11 +1822,13 @@ board.addEventListener(
 );
 
 function advance() {
+  const inFlight = sim.field?.ball && !sim.field.ready;
   if (!sim.step()) {
     reset();
     notify("Part out of range. Add a support or shorten the travel.");
     return false;
   }
+  if (inFlight && sim.field.ready) traceRows = [];
   frame++;
   time = frame * dt;
   if (frame % 8 === 0) sample();
@@ -1583,6 +1872,7 @@ function loop(now) {
   draw();
   if (now - lastReadout > 80) {
     lastReadout = now;
+    fieldControls();
     $("time").textContent = time.toFixed(2) + " s";
     const scale =
       [10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(
@@ -1733,6 +2023,20 @@ document.addEventListener("keydown", (e) => {
     e.altKey
   )
     return;
+  if (
+    tool === "select" &&
+    sim.field?.flippers &&
+    Object.hasOwn(arrows, e.key)
+  ) {
+    e.preventDefault();
+    paddle(arrows[e.key], true);
+    return;
+  }
+  if (tool === "select" && sim.field?.ready && e.key === "Enter" && !e.repeat) {
+    e.preventDefault();
+    fire();
+    return;
+  }
   const key = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
     if (key === "d") copySelection();

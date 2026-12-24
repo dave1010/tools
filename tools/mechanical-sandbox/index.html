@@ -58,7 +58,8 @@
             id="board"
           ></canvas>
           <div class="hud">
-            <span id="time"></span> <span id="scale"></span>
+            <span id="points" hidden></span><span id="time"></span>
+            <span id="scale"></span>
           </div>
           <div class="zoom">
             <button id="minus" aria-label="Zoom out">−</button
@@ -68,6 +69,12 @@
           </div>
           <div id="alert" role="status"></div>
           <p id="hint"></p>
+          <button id="finishTrack" hidden>Done</button>
+          <div id="paddles" hidden>
+            <button id="left" title="Left flipper (←)">← Left</button>
+            <button id="launch" title="Launch (Enter)">Launch</button>
+            <button id="right" title="Right flipper (→)">Right →</button>
+          </div>
           <select id="layers" aria-label="Visible layer" hidden></select>
           <div id="selection" hidden>
             <span id="count"></span>

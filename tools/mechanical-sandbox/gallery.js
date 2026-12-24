@@ -1,8 +1,14 @@
+import { runs } from "./runs.js";
 import { machines } from "./machines.js";
 import { workshops } from "./workshops.js";
 
 // Group, key, menu title and an experiment for the loaded design.
 export const gallery = {
+  "Marbles & pinball": Object.entries(runs).map(([key, [title, hint]]) => [
+    key,
+    title,
+    hint,
+  ]),
   "Engines & linkages": [
     [
       "press",
