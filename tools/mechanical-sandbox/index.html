@@ -13,16 +13,17 @@
   </head>
   <body>
     <header>
-      <h1><span id="mark"></span> Mechanical Sandbox</h1>
+      <h1><span id="mark"></span> <span>Mechanical Sandbox</span></h1>
       <div class="examples">
         <select aria-label="Load an example" id="example"></select>
-        <button id="next" title="Load the next example">Next →</button>
+        <button id="next" title="Load the next example">Next</button>
       </div>
       <nav>
         <button id="undo" title="Undo (Ctrl Z)">Undo</button
         ><button id="redo" title="Redo (Ctrl Shift Z)">Redo</button>
       </nav>
-      <div class="actions">
+      <button id="files" aria-expanded="false" aria-controls="actions">File ▾</button>
+      <div id="actions" hidden>
         <button id="open">Open</button>
         <input type="file" hidden id="input" accept=".json,application/json" />
         <button id="save" title="Save project as JSON (Ctrl S)">Save</button>
@@ -31,8 +32,8 @@
     </header>
     <main>
       <div class="workspace">
-        <div id="tools" role="group" aria-label="Build tools"></div>
         <section class="stage">
+          <div hidden id="tools" role="group" aria-label="Build tools"></div>
           <canvas
             tabindex="0"
             aria-label="Interactive mechanism. Choose a tool, then click the workbench to add a part. Drag empty space to pan."
@@ -45,11 +46,13 @@
             <button id="minus" aria-label="Zoom out">−</button
             ><button id="fit" title="Fit to view (F)">Fit</button
             ><button id="plus" aria-label="Zoom in">+</button>
+            <button id="fullscreen" aria-label="Enter fullscreen"></button>
           </div>
           <div id="alert" role="status"></div>
           <p id="hint"></p>
         </section>
         <div class="transport">
+          <button id="build" aria-controls="tools" aria-expanded="false"></button>
           <button id="run" class="btn btn-primary" title="Run or pause (Space)">
             Run
           </button>
@@ -62,11 +65,16 @@
             <option value="1" selected>1×</option>
             <option value="2">2×</option>
           </select>
-          <label><input id="trace" type="checkbox" checked /> Trace</label>
-          <label><input id="labels" type="checkbox" checked /> Labels</label>
+          <button id="inspect" aria-controls="inspector" aria-expanded="false">
+            <span>Inspector</span>
+          </button>
         </div>
       </div>
-      <aside>
+      <aside hidden id="inspector">
+        <div class="heading panel-head">
+          <h2>Inspector</h2>
+          <button id="close" aria-label="Close inspector">×</button>
+        </div>
         <section id="story">
           <h2 id="position"></h2>
           <p id="tip"></p>
@@ -99,6 +107,10 @@
           </div>
         </section>
         <section>
+          <div class="display-options">
+            <label><input id="trace" type="checkbox" checked /> Trace</label>
+            <label><input id="labels" type="checkbox" checked /> Labels</label>
+          </div>
           <h3>Environment</h3>
           <div class="fields">
             <label
